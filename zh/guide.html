@@ -1,28 +1,39 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="使用指南">
+  <meta name="description" content="在搭载 Apple 芯片的 Mac 上安装 Nasti 并建立曲库。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ebe6df" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#222120" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="../assets/nasti-icon.png">
-  <title>使用指南 · 娜斯提</title>
+  <link rel="alternate" hreflang="zh-CN" href="https://xiaotwu.github.io/Nasti/zh/guide.html">
+  <link rel="alternate" hreflang="en" href="https://xiaotwu.github.io/Nasti/guide.html">
+  <title>使用指南 · Nasti</title>
   <script src="../theme.js"></script>
-  <link rel="stylesheet" href="../style.css?v=c6b463c">
+  <link rel="stylesheet" href="../style.css?v=2026-12-02">
 </head>
 <body class="docs">
-  <a class="skip" href="#main">跳至正文</a>
+  <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="frame masthead">
-      <a class="wordmark" href="./"><img src="../assets/nasti-icon.png" width="30" height="30" alt="">Nasti</a>
-      <button type="button" class="search-trigger" data-search-trigger hidden><span>搜索</span><kbd>⌘ K</kbd></button>
-      <nav class="top-nav" aria-label="主导航">
-        <a class="nav-home" href="./">首页</a>
-        <a class="nav-guide" href="./guide.html" aria-current="page">指南</a>
-        <a class="nav-releases" href="https://github.com/xiaotwu/Nasti/releases">版本</a>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="切换主题" hidden></button>
-        <a class="icon-link nav-github" href="https://github.com/xiaotwu/Nasti" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
-        <a class="icon-link lang-toggle" href="../guide.html" hreflang="en" lang="en" aria-label="Switch to English" title="English"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M8.5 3v3M5 8c1.2 3 3.3 5.4 6.6 7M12 6c-.9 4.5-3.7 8-8 10M13.2 21l4.3-10 4.3 10m-7.3-3h6"/></svg></a>
+      <a class="wordmark" href="./" aria-label="Nasti — 首页">
+        <span class="portrait"><img src="../assets/brand/header-lockup-transparent.webp" alt="" width="77" height="48"></span>
+        <span class="name">NASTI</span>
+        <span class="rhine" aria-hidden="true"><img class="on-light" src="../assets/brand/rhine-lab-mark-black.png" alt=""><img class="on-dark" src="../assets/brand/rhine-lab-mark-white.png" alt=""></span>
+      </a>
+      <nav class="capsule glass" aria-label="主导航">
+        <a href="./">首页</a>
+        <a href="./guide.html" aria-current="page">指南</a>
+        <a class="nav-releases" href="https://github.com/xiaotwu/Nasti/releases">发行版</a>
+        <button type="button" class="search-trigger" data-search-trigger hidden aria-label="搜索"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><kbd>⌘K</kbd></button>
       </nav>
+      <div class="tools">
+        <button type="button" class="icon-button" data-theme-toggle aria-label="切换主题" hidden></button>
+        <a class="icon-button" href="https://github.com/xiaotwu/Nasti" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+        <a class="icon-button lang-toggle" href="../guide.html" hreflang="en" lang="en" aria-label="Switch to English" title="Switch to English">EN</a>
+      </div>
     </div>
   </header>
   <main class="frame docs-layout" id="main">
@@ -38,40 +49,46 @@
     <article class="document" aria-labelledby="document-title">
       <nav class="breadcrumb" aria-label="面包屑导航"><a href="./">Nasti</a><span aria-hidden="true">/</span><span>指南</span></nav>
       <h1 id="document-title">使用指南</h1>
-
-      <details class="mobile-toc"><summary>本页目录</summary><ul><li><a href="#install-nasti">安装 Nasti</a></li>
-<li><a href="#build-your-library">建立曲库</a></li>
-<li><a href="#youtube-music">YouTube Music</a></li>
-<li><a href="#updates-and-support">更新与支持</a></li></ul></details>
-      <p>在搭载 Apple 芯片的 Mac 上安装 Nasti，建立你的曲库。</p>
-<h2 id="install-nasti">安装 Nasti</h2>
+      <details class="mobile-toc glass"><summary>本页目录</summary><ul><li><a href="#install-nasti">安装 Nasti</a></li><li><a href="#build-your-library">建立曲库</a></li><li><a href="#youtube-music">Google 与 YouTube</a></li><li><a href="#listening">播放</a></li><li><a href="#updates-and-support">更新与支持</a></li></ul></details>
+<p>在搭载 Apple 芯片的 Mac 上安装 Nasti，连接你的 YouTube 歌单，开始收听。</p>
+      <h2 id="install-nasti">安装 Nasti</h2>
 <ol>
-<li>前往 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a>，下载最新公开版本中适用于搭载 Apple 芯片的 Mac 的 DMG。</li>
-<li>打开磁盘映像，把 Nasti 复制到「应用程序」，然后打开已安装的副本。</li>
-<li>Nasti 首次启动时显示空档案。通过顶栏检索曲目、导入歌单或打开设置。</li>
+<li>前往 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a>，下载最新发行版中 Apple Silicon 的 DMG。</li>
+<li>打开磁盘映像，将 Nasti 拖入「应用程序」，然后打开已安装的副本。</li>
+<li>首次打开为空档案。顶部正中的胶囊可打开<strong>搜索</strong>、歌单<strong>总览</strong>和<strong>设置</strong>；右上角的圆形按钮是 Google 账号。</li>
 </ol>
-<h2 id="build-your-library">建立曲库</h2>
-<p>从顶栏打开「搜索与导入」，查找公开歌曲、MV、歌单。粘贴 YouTube 歌单链接可查看曲序，登录后可直接订阅。</p>
-<p>档案中的每列代表一张歌单。可从档案或歌单总览找到曲目。将符合条件的录音保存至离线储藏库，便可在无网络时播放。</p>
-<h2 id="youtube-music">YouTube Music</h2>
-<p>从右上角打开 Google 账号卡片，在系统浏览器授权。曲库总览会显示自有与已订阅歌单。在「设置 → 曲库 / Vault」管理离线容量和副本。</p>
-<h2 id="updates-and-support">更新与支持</h2>
-<p>如应用支持自动更新，可在「设置 → 关于」检查更新。你也可以从 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a> 下载新版。请通过<a href="https://github.com/xiaotwu/Nasti/issues">项目问题区</a>报告问题，注明应用版本及 macOS 版本。请勿在公开报告中附上私人歌单或账号信息。</p>
+      <h2 id="build-your-library">建立曲库</h2>
+<p>曲库来自 YouTube：你持有的歌单，以及你订阅的公开歌单。档案阵列中每一列是一个歌单，每一份档案是一首歌。</p>
+<p>打开<strong>搜索</strong>可查找歌曲、MV 和歌单，不登录也能搜索和播放。粘贴公开歌单链接可先预览，再订阅整份歌单。订阅的歌单为只读。</p>
+<p>在<strong>总览</strong>中可以新建和改名自有歌单、加入或移除曲目，移除后可撤销。改动会写回 YouTube。</p>
+      <h2 id="youtube-music">Google 与 YouTube</h2>
+<p>在首页或右上角账号按钮选择<strong>使用 Google 继续</strong>。Nasti 会在系统浏览器中打开 Google 授权页面，完成后自动回到应用。授权前请先阅读<a href="./privacy.html">隐私政策</a>和<a href="./terms.html">使用条款</a>。</p>
+<p>连接后，Nasti 先显示上次保存的歌单，再在后台与 YouTube 同步。账号菜单中可<strong>立即同步</strong>或<strong>断开连接</strong>。</p>
+      <h2 id="listening">播放</h2>
+<ul>
+<li><strong>详情页。</strong>打开曲目可查看封面、所在歌单和歌词。歌词跟随音乐滚动，点击任意一行即可跳转。</li>
+<li><strong>视频。</strong>视频标签播放曲目本身的视频，或歌名与歌手一致的官方 MV；没有时会直接说明。</li>
+<li><strong>360° 查看器。</strong>从详情页打开档案模型，随意转动查看。</li>
+<li><strong>Vault。</strong>把曲目存为离线副本，在<strong>设置 → 曲库 → 离线储藏库 Vault</strong>管理容量。</li>
+</ul>
+      <h2 id="updates-and-support">更新与支持</h2>
+<p>如应用支持自动更新，可在<strong>设置 → 关于</strong>检查更新，也可以从 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a> 下载新版。请通过<a href="https://github.com/xiaotwu/Nasti/issues">项目问题区</a>报告问题，注明应用版本及 macOS 版本。请勿在公开报告中附上私人歌单或账号信息。</p>
     </article>
     <aside class="page-rail">
-      <nav aria-label="本页目录"><p class="rail-label">本页目录</p><ul><li><a href="#install-nasti">安装 Nasti</a></li>
-<li><a href="#build-your-library">建立曲库</a></li>
-<li><a href="#youtube-music">YouTube Music</a></li>
-<li><a href="#updates-and-support">更新与支持</a></li></ul></nav>
+      <nav aria-label="本页目录">
+        <p class="rail-label">本页目录</p>
+        <ul><li><a href="#install-nasti">安装 Nasti</a></li><li><a href="#build-your-library">建立曲库</a></li><li><a href="#youtube-music">Google 与 YouTube</a></li><li><a href="#listening">播放</a></li><li><a href="#updates-and-support">更新与支持</a></li></ul>
+      </nav>
     </aside>
   </main>
   <footer class="site-footer">
     <div class="frame footer-inner">
-      <p>Nasti <span class="footer-divider" aria-hidden="true">/</span> 维护者 <a href="https://github.com/xiaotwu">Tony</a></p>
+      <p>Nasti · GPL-3.0-or-later · 维护者 <a href="https://github.com/xiaotwu">Tony</a></p>
       <nav aria-label="页脚">
         <a href="./privacy.html">隐私政策</a>
         <a href="./terms.html">使用条款</a>
-        <a href="https://github.com/xiaotwu/Nasti/issues">支持</a>
+        <a href="https://github.com/xiaotwu/Nasti/issues">问题反馈</a>
+        <a href="https://github.com/xiaotwu/Nasti">GitHub</a>
       </nav>
     </div>
   </footer>

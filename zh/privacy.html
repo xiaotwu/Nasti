@@ -1,28 +1,39 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nasti 隐私政策">
+  <meta name="description" content="Nasti macOS 音乐播放器的隐私政策。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ebe6df" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#222120" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="../assets/nasti-icon.png">
-  <title>Nasti 隐私政策 · 娜斯提</title>
+  <link rel="alternate" hreflang="zh-CN" href="https://xiaotwu.github.io/Nasti/zh/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://xiaotwu.github.io/Nasti/privacy.html">
+  <title>Nasti 隐私政策</title>
   <script src="../theme.js"></script>
-  <link rel="stylesheet" href="../style.css?v=c6b463c">
+  <link rel="stylesheet" href="../style.css?v=2026-12-02">
 </head>
 <body class="docs">
-  <a class="skip" href="#main">跳至正文</a>
+  <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="frame masthead">
-      <a class="wordmark" href="./"><img src="../assets/nasti-icon.png" width="30" height="30" alt="">Nasti</a>
-      <button type="button" class="search-trigger" data-search-trigger hidden><span>搜索</span><kbd>⌘ K</kbd></button>
-      <nav class="top-nav" aria-label="主导航">
-        <a class="nav-home" href="./">首页</a>
-        <a class="nav-guide" href="./guide.html">指南</a>
-        <a class="nav-releases" href="https://github.com/xiaotwu/Nasti/releases">版本</a>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="切换主题" hidden></button>
-        <a class="icon-link nav-github" href="https://github.com/xiaotwu/Nasti" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
-        <a class="icon-link lang-toggle" href="../privacy.html" hreflang="en" lang="en" aria-label="Switch to English" title="English"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M8.5 3v3M5 8c1.2 3 3.3 5.4 6.6 7M12 6c-.9 4.5-3.7 8-8 10M13.2 21l4.3-10 4.3 10m-7.3-3h6"/></svg></a>
+      <a class="wordmark" href="./" aria-label="Nasti — 首页">
+        <span class="portrait"><img src="../assets/brand/header-lockup-transparent.webp" alt="" width="77" height="48"></span>
+        <span class="name">NASTI</span>
+        <span class="rhine" aria-hidden="true"><img class="on-light" src="../assets/brand/rhine-lab-mark-black.png" alt=""><img class="on-dark" src="../assets/brand/rhine-lab-mark-white.png" alt=""></span>
+      </a>
+      <nav class="capsule glass" aria-label="主导航">
+        <a href="./">首页</a>
+        <a href="./guide.html">指南</a>
+        <a class="nav-releases" href="https://github.com/xiaotwu/Nasti/releases">发行版</a>
+        <button type="button" class="search-trigger" data-search-trigger hidden aria-label="搜索"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><kbd>⌘K</kbd></button>
       </nav>
+      <div class="tools">
+        <button type="button" class="icon-button" data-theme-toggle aria-label="切换主题" hidden></button>
+        <a class="icon-button" href="https://github.com/xiaotwu/Nasti" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+        <a class="icon-button lang-toggle" href="../privacy.html" hreflang="en" lang="en" aria-label="Switch to English" title="Switch to English">EN</a>
+      </div>
     </div>
   </header>
   <main class="frame docs-layout" id="main">
@@ -38,70 +49,68 @@
     <article class="document" aria-labelledby="document-title">
       <nav class="breadcrumb" aria-label="面包屑导航"><a href="./">Nasti</a><span aria-hidden="true">/</span><span>项目政策</span></nav>
       <h1 id="document-title">Nasti 隐私政策</h1>
-      <p class="effective"><time datetime="2026-11-17">2026 年 11 月 17 日生效</time></p>
-      <details class="mobile-toc"><summary>本页目录</summary><ul><li><a href="#google-and-youtube-data">Google 和 YouTube 数据</a></li>
-<li><a href="#why-nasti-requests-access">Nasti 请求访问权限的原因</a></li>
-<li><a href="#storage-and-protection">存储和保护</a></li>
-<li><a href="#sharing-and-service-providers">数据共享与服务提供方</a></li>
-<li><a href="#delete-records-or-revoke-access">删除记录或撤销授权</a></li>
-<li><a href="#contact-and-policy-updates">联系方式与政策更新</a></li></ul></details>
-      <p>本政策说明你使用 Nasti macOS 应用或访问其 GitHub Pages 网站时，Nasti 如何处理信息。Nasti 由 <a href="https://github.com/xiaotwu">Tony（@xiaotwu）</a>维护。公开搜索及管理 Vault 副本无需连接 Google 账号。</p>
-<h2 id="google-and-youtube-data">Google 和 YouTube 数据</h2>
+      <p class="effective"><time datetime="2026-12-02">2026 年 12 月 2 日生效</time></p>
+      <details class="mobile-toc glass"><summary>本页目录</summary><ul><li><a href="#google-and-youtube-data">Google 和 YouTube 数据</a></li><li><a href="#why-nasti-requests-access">Nasti 请求访问权限的原因</a></li><li><a href="#storage-and-protection">存储和保护</a></li><li><a href="#lyrics">歌词</a></li><li><a href="#sharing-and-service-providers">数据共享与服务提供方</a></li><li><a href="#delete-records-or-revoke-access">删除记录或撤销授权</a></li><li><a href="#contact-and-policy-updates">联系方式与政策更新</a></li></ul></details>
+<p>本政策说明你使用 Nasti macOS 应用或访问其 GitHub Pages 网站时，Nasti 如何处理信息。Nasti 由 <a href="https://github.com/xiaotwu">Tony（@xiaotwu）</a>维护。公开搜索及管理 Vault 副本无需连接 Google 账号。</p>
+      <h2 id="google-and-youtube-data">Google 和 YouTube 数据</h2>
 <p>Nasti 使用 YouTube API 服务管理 YouTube Music 歌单。账号卡片提供本政策和<a href="./terms.html">使用条款</a>入口。你可在系统浏览器的 Google 同意页面授权 Nasti。公开曲目搜索无需登录。</p>
 <p>你授权后，Google 会将短期有效的授权码返回到你的 Mac。Nasti 仅用它换取一次 OAuth 令牌。Nasti 不请求你的 Google 邮箱或个人资料，也不会接收 Google 密码或访问浏览器中的 Google 会话 Cookie。</p>
 <p>Nasti 从 Google 和 YouTube 接收以下数据。</p>
 <ul>
 <li><strong>授权数据。</strong> Nasti 使用授权码和 OAuth 令牌，在你的授权范围内向 YouTube API 发出请求。</li>
 <li><strong>YouTube 频道标识符。</strong> Nasti 用它判断你可以编辑哪些歌单，并将本地保存的歌单副本与相应账号关联。</li>
+<li><strong>YouTube 频道名称和头像。</strong> Nasti 在账号按钮和账号菜单中显示它们，仅保留在内存中，头像图片从 Google 服务器加载。</li>
 <li><strong>歌单信息。</strong> Nasti 使用标识符、标题、描述、可见性和归属信息列出和刷新歌单。调整曲序前会核对条目数量，更新歌单详情时会保留默认语言、播客状态等原有设置。</li>
-<li><strong>歌单条目。</strong> Nasti 使用条目和视频标识符、标题、创作者信息及曲序来显示歌单、在 YouTube Music 中打开曲目，或执行你选择的编辑操作。</li>
+<li><strong>歌单条目。</strong> Nasti 使用条目和视频标识符、标题、创作者信息及曲序来显示歌单、识别要播放的媒体，或执行你选择的编辑操作。</li>
 </ul>
-<h2 id="why-nasti-requests-access">Nasti 请求访问权限的原因</h2>
+      <h2 id="why-nasti-requests-access">Nasti 请求访问权限的原因</h2>
 <p>YouTube 要求拥有写入权限才能编辑歌单，因此 Nasti 请求 <code>https://www.googleapis.com/auth/youtube.force-ssl</code>。Google 同意页面列出的权限范围比歌单编辑更广。Nasti 用它查询频道、读取歌单并执行你发起的更改，包括创建歌单、编辑详情或可见性、添加或移除条目、调整曲序，以及删除歌单。Nasti 不使用该权限编辑或删除视频、评分、评论或字幕。</p>
 <p>Nasti 对通过 Google API 获得的信息的使用遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>，包括其中的「有限使用」要求。Nasti 将这些数据用于本政策所述的歌单功能。Nasti 不出售 Google 用户数据，也不将其用于广告、用户画像、分析或 AI 训练。</p>
-<h2 id="storage-and-protection">存储和保护</h2>
+      <h2 id="storage-and-protection">存储和保护</h2>
 <p>Nasti 通过 HTTPS 向 Google 和 YouTube 发送请求。授权回调在你的 Mac 上完成，Nasti 使用 PKCE 保护令牌交换。</p>
 <ul>
 <li><strong>授权码。</strong> 只用于交换令牌，不保存到本地曲库。</li>
-<li><strong>访问令牌和刷新令牌。</strong>Nasti 0.1.3 将访问令牌保留在内存中，将刷新令牌和频道 ID 保存到本机受保护文件，供重启恢复连接。macOS 也会尝试将刷新令牌写入钥匙串。Nasti 0.1.2 的两个令牌均保留在内存中。</li>
-<li><strong>歌单快照。</strong>Nasti 0.1.3 将歌单元数据和入列 ID 保存到本机 SQLite。同步会刷新快照，临时网络或令牌刷新错误会保留有效期内的上一次快照。快照须在 30 天内刷新，过期记录由应用清理。0.1.2 的快照仅保留在当前会话。选择歌单时只载入歌单资料，只有主动请求保存时才写入 Vault 离线副本。</li>
+<li><strong>访问令牌和刷新令牌。</strong>自 Nasti 0.1.3 起，访问令牌保留在内存中，刷新令牌和频道 ID 保存到本机受保护文件，供重启恢复连接。macOS 也会尝试将刷新令牌写入钥匙串。Nasti 0.1.2 的两个令牌均保留在内存中。</li>
+<li><strong>歌单快照。</strong>自 Nasti 0.1.3 起，歌单元数据和条目 ID 保存到本机 SQLite。同步会刷新快照，临时网络或令牌刷新错误会保留有效期内的上一次快照。快照须在 30 天内刷新，过期记录由应用清理。0.1.2 的快照仅保留在当前会话。选择歌单时只载入歌单资料，只有主动请求保存时才写入 Vault 离线副本。</li>
 </ul>
-<p>偏好和 Vault 副本保留在你的 Mac 本机。Nasti 使用本地安装的 yt-dlp 发送公开搜索和媒体请求。</p>
-<h2 id="sharing-and-service-providers">数据共享与服务提供方</h2>
+<p>偏好和 Vault 副本保留在你的 Mac 本机。公开搜索以及查找曲目的官方 MV 时，Nasti 会把搜索词或歌名与歌手发送给 YouTube Music。播放地址由本地安装的 yt-dlp 解析，只获取你请求所需的媒体。</p>
+      <h2 id="lyrics">歌词</h2>
+<p>打开曲目时，Nasti 依次向三个服务查询歌词：<a href="https://lrclib.net">LRCLIB</a>、YouTube Music、网易云音乐（<a href="https://music.163.com">music.163.com</a>）。Nasti 只发送歌名、歌手、专辑和时长，向 YouTube Music 查询时另发送视频 ID；不会向这些服务发送你的 Google 账号信息、令牌或歌单详情。</p>
+<p>已找到的歌词在本次运行期间保留在内存中，避免重复请求。</p>
+      <h2 id="sharing-and-service-providers">数据共享与服务提供方</h2>
 <ul>
-<li><strong>Google 和 YouTube</strong> 直接接收来自你 Mac 的 OAuth 和歌单请求。在 YouTube Music 中打开曲目或歌单时，Nasti 将相关标识符交给系统浏览器，以打开对应页面。Google 和 YouTube 按照 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>处理其服务产生的数据和浏览器 Cookie。</li>
+<li><strong>Google 和 YouTube</strong> 直接接收来自你 Mac 的 OAuth、歌单、公开搜索、歌词和媒体请求。Google 和 YouTube 按照 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>处理其服务产生的数据和浏览器 Cookie。</li>
+<li><strong>LRCLIB 和网易云音乐</strong> 直接接收来自你 Mac 的上述歌词查询，并按各自的政策处理这些请求。</li>
 <li><strong>GitHub</strong> 托管本网站及应用发行文件。检查或下载更新时，应用会连接 GitHub。GitHub 按其<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">隐私声明</a>处理对这些服务的请求。</li>
-<li><strong>Internet Archive</strong> 在你使用其目录时接收搜索查询、条目请求，以及下载或播放请求。请参阅 <a href="https://archive.org/about/terms.php">Internet Archive 使用条款与隐私政策</a>。</li>
 </ul>
 <p>Nasti 没有接收 Google 令牌或歌单快照的应用服务器。授权、歌单、公开搜索与媒体请求从你的 Mac 直接发送给 Google 和 YouTube。GitHub 用于项目网站和应用更新。</p>
 <p>本网站在你的浏览器中保存所选主题。站内搜索在浏览器中运行，搜索词不会发送给 Nasti。Nasti 未在本网站添加广告或分析脚本。</p>
-<h2 id="delete-records-or-revoke-access">删除记录或撤销授权</h2>
+      <h2 id="delete-records-or-revoke-access">删除记录或撤销授权</h2>
 <ol>
 <li>在曲库总览选择<strong>取消订阅</strong>可移除本机订阅，YouTube 上的原歌单保留。</li>
 <li>在账号菜单选择<strong>断开连接</strong>可撤销访问。Google 确认后，Nasti 会清除本机账号会话及该账号的歌单快照。公开订阅与 Vault 副本可分别移除。</li>
 <li>也可以在<a href="https://myaccount.google.com/permissions">Google 账号权限</a>查看或撤销授权。</li>
 </ol>
-<p>如需从 YouTube 删除所选歌单，使用单独的<strong>删除在线歌单</strong>操作。移除 Vault 中的本地副本可释放 Mac 上的存储空间。</p>
-<h2 id="contact-and-policy-updates">联系方式与政策更新</h2>
+<p>如需从 YouTube 删除所选歌单，在曲库总览使用单独的<strong>删除歌单</strong>操作。移除 Vault 中的本地副本可释放 Mac 上的存储空间。</p>
+      <h2 id="contact-and-policy-updates">联系方式与政策更新</h2>
 <p>如有疑问、投诉，或需要协助删除数据，请<a href="https://github.com/xiaotwu/Nasti/issues/new">通过 Nasti 问题跟踪页面联系 Tony</a>。GitHub Issues 中的报告会公开显示。请勿在报告中填写账号详情、私人歌单内容、密码、授权码或令牌。</p>
 <p>本政策版本以上方的生效日期为准。如果 Nasti 将 Google 用户数据用于新的目的，或需要访问更多 Google 用户数据，应用会在实施该变更前征求你对更新后政策的同意。</p>
     </article>
     <aside class="page-rail">
-      <nav aria-label="本页目录"><p class="rail-label">本页目录</p><ul><li><a href="#google-and-youtube-data">Google 和 YouTube 数据</a></li>
-<li><a href="#why-nasti-requests-access">Nasti 请求访问权限的原因</a></li>
-<li><a href="#storage-and-protection">存储和保护</a></li>
-<li><a href="#sharing-and-service-providers">数据共享与服务提供方</a></li>
-<li><a href="#delete-records-or-revoke-access">删除记录或撤销授权</a></li>
-<li><a href="#contact-and-policy-updates">联系方式与政策更新</a></li></ul></nav>
+      <nav aria-label="本页目录">
+        <p class="rail-label">本页目录</p>
+        <ul><li><a href="#google-and-youtube-data">Google 和 YouTube 数据</a></li><li><a href="#why-nasti-requests-access">Nasti 请求访问权限的原因</a></li><li><a href="#storage-and-protection">存储和保护</a></li><li><a href="#lyrics">歌词</a></li><li><a href="#sharing-and-service-providers">数据共享与服务提供方</a></li><li><a href="#delete-records-or-revoke-access">删除记录或撤销授权</a></li><li><a href="#contact-and-policy-updates">联系方式与政策更新</a></li></ul>
+      </nav>
     </aside>
   </main>
   <footer class="site-footer">
     <div class="frame footer-inner">
-      <p>Nasti <span class="footer-divider" aria-hidden="true">/</span> 维护者 <a href="https://github.com/xiaotwu">Tony</a></p>
+      <p>Nasti · GPL-3.0-or-later · 维护者 <a href="https://github.com/xiaotwu">Tony</a></p>
       <nav aria-label="页脚">
         <a href="./privacy.html" aria-current="page">隐私政策</a>
         <a href="./terms.html">使用条款</a>
-        <a href="https://github.com/xiaotwu/Nasti/issues">支持</a>
+        <a href="https://github.com/xiaotwu/Nasti/issues">问题反馈</a>
+        <a href="https://github.com/xiaotwu/Nasti">GitHub</a>
       </nav>
     </div>
   </footer>

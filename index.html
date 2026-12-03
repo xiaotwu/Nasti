@@ -1,67 +1,157 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A music player for Apple Silicon Macs shaped like a three-dimensional archive.">
+  <meta name="description" content="Nasti is a music player for Apple Silicon Macs inspired by Nasti from Arknights. Your YouTube playlists as a three-dimensional archive, with synced lyrics, music videos and offline copies.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ebe6df" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#222120" media="(prefers-color-scheme: dark)">
   <meta name="google-site-verification" content="984-k0gB8Qv5c0CXQQEQW5GQmTC17ZVHmuP4-TtX9EE">
   <link rel="icon" href="./assets/nasti-icon.png">
+  <link rel="alternate" hreflang="en" href="https://xiaotwu.github.io/Nasti/">
+  <link rel="alternate" hreflang="zh-CN" href="https://xiaotwu.github.io/Nasti/zh/">
   <title>Nasti · Archive music player for Mac</title>
   <script src="./theme.js"></script>
-  <link rel="stylesheet" href="./style.css?v=c6b463c">
+  <link rel="stylesheet" href="./style.css?v=2026-12-02">
 </head>
 <body class="home">
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="frame masthead">
-      <a class="wordmark" href="./"><img src="./assets/nasti-icon.png" width="30" height="30" alt="">Nasti</a>
-      <button type="button" class="search-trigger" data-search-trigger hidden><span>Search</span><kbd>⌘ K</kbd></button>
-      <nav class="top-nav" aria-label="Main navigation">
-        <a class="nav-home" href="./" aria-current="page">Home</a>
-        <a class="nav-guide" href="./guide.html">Guide</a>
+      <a class="wordmark" href="./" aria-label="Nasti — Home">
+        <span class="portrait"><img src="./assets/brand/header-lockup-transparent.webp" alt="" width="77" height="48"></span>
+        <span class="name">NASTI</span>
+        <span class="rhine" aria-hidden="true"><img class="on-light" src="./assets/brand/rhine-lab-mark-black.png" alt=""><img class="on-dark" src="./assets/brand/rhine-lab-mark-white.png" alt=""></span>
+      </a>
+      <nav class="capsule glass" aria-label="Main navigation">
+        <a href="./" aria-current="page">Home</a>
+        <a href="./guide.html">Guide</a>
         <a class="nav-releases" href="https://github.com/xiaotwu/Nasti/releases">Releases</a>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch theme" hidden></button>
-        <a class="icon-link nav-github" href="https://github.com/xiaotwu/Nasti" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
-        <a class="icon-link lang-toggle" href="./zh/" hreflang="zh-CN" lang="zh-CN" aria-label="切换为简体中文" title="简体中文"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M8.5 3v3M5 8c1.2 3 3.3 5.4 6.6 7M12 6c-.9 4.5-3.7 8-8 10M13.2 21l4.3-10 4.3 10m-7.3-3h6"/></svg></a>
+        <button type="button" class="search-trigger" data-search-trigger hidden aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><kbd>⌘K</kbd></button>
       </nav>
+      <div class="tools">
+        <button type="button" class="icon-button" data-theme-toggle aria-label="Switch theme" hidden></button>
+        <a class="icon-button" href="https://github.com/xiaotwu/Nasti" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+        <a class="icon-button lang-toggle" href="./zh/" hreflang="zh-CN" lang="zh-CN" aria-label="切换为简体中文" title="切换为简体中文">中文</a>
+      </div>
     </div>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-grid" aria-hidden="true"></div>
-      <div class="boot-figure" role="img" aria-label="Nasti reaches forward with a pen through the prism from the app’s opening animation">
-        <div class="prism-pane" aria-hidden="true"></div>
-        <div class="prism-hand" aria-hidden="true"></div>
-      </div>
-      <div class="frame hero-copy">
+      <div class="archive-floor" aria-hidden="true"></div>
+      <div class="frame">
+        <div class="hero-logo"><img class="on-light" src="./assets/brand/nasti-character-logo-light.png" width="887" height="600" alt="Nasti’s illustrated engineer portrait beside the NASTI wordmark with the Rhine Lab double ring"><img class="on-dark" src="./assets/brand/nasti-character-logo-dark.png" width="887" height="600" alt="Nasti’s illustrated engineer portrait beside the NASTI wordmark with the Rhine Lab double ring"></div>
         <h1 id="hero-title">Nasti</h1>
-        <p class="hero-brand"><strong>Rhine Lab Acoustic Terminal</strong></p>
-        <p class="lede">A Music Player Inspired by Nasti from <em>Arknights</em>.</p>
+        <p class="brand">Rhine Lab Acoustic Terminal</p>
+        <p class="lede">A Music Player Inspired by Nasti from <em>Arknights</em>. Your YouTube playlists, laid out as a three-dimensional archive on your Mac.</p>
         <div class="actions">
-          <a class="action secondary" href="#archive">View archive</a>
-          <a class="action primary" href="https://github.com/xiaotwu/Nasti/releases">Download <span aria-hidden="true">↓</span></a>
-          <a class="action secondary" href="./guide.html">Get started <span aria-hidden="true">↗</span></a>
+          <a class="button primary" href="https://github.com/xiaotwu/Nasti/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>Download for Mac</a>
+          <a class="button secondary glass" href="./guide.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Zm16 0A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/></svg>Guide</a>
+          <a class="button secondary glass" href="https://github.com/xiaotwu/Nasti"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.45.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+        </div>
+        <p class="meta">Apple Silicon Mac · Free and open source</p>
+      </div>
+    </section>
+
+    <section class="section" id="preview" aria-labelledby="preview-title">
+      <div class="frame">
+        <p class="eyebrow">Preview</p>
+        <h2 id="preview-title">An archive you can walk through.</h2>
+        <p class="intro">Each column is a playlist and each archive is a track. Pull one out to play it, then open its detail page for lyrics, the music video and the 360° viewer.</p>
+        <div class="shots">
+          <figure class="shot" id="shot-archive"><div class="shot-frame glass"><div class="placeholder" role="img" aria-label="Archive home"><strong>Archive home</strong><span>Screenshot coming soon · light and dark</span></div></div><figcaption><strong>Archive home.</strong> Each column is a playlist. Pull out an archive to play its track. Here the <em lang="zh-Hant">直到大地變成一顆酸橙 (Original Soundtrack)</em> is shown in its original order, with the title track selected.</figcaption></figure>
+          <div class="shot-pair">
+            <figure class="shot" id="shot-detail"><div class="shot-frame glass"><div class="placeholder" role="img" aria-label="Playback detail"><strong>Playback detail</strong><span>Screenshot coming soon · light and dark</span></div></div><figcaption><strong>Playback detail.</strong> The official soundtrack cover, the playlist with the title track highlighted, and lyrics that follow the music.</figcaption></figure>
+            <figure class="shot" id="shot-viewer"><div class="shot-frame glass"><div class="placeholder" role="img" aria-label="360° viewer"><strong>360° viewer</strong><span>Screenshot coming soon · light and dark</span></div></div><figcaption><strong>360° viewer.</strong> Open the archive model from the detail page and turn it around in three dimensions.</figcaption></figure>
+          </div>
         </div>
       </div>
-      <p class="hero-credit"><a href="https://github.com/xiaotwu">Tony</a><span aria-hidden="true">·</span><a href="./privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="./terms.html">Terms of use</a></p>
     </section>
-    <section id="archive" class="frame feature-section" aria-labelledby="features-title">
-      <h2 id="features-title">Built around your library.</h2>
-      <dl class="feature-list">
-        <div><dt>Archive</dt><dd>Explore playlists and tracks as rows of cassettes, then open the one you want.</dd></div>
-        <div><dt>Search and import</dt><dd>Search public songs, videos and playlists. Paste a playlist link to preview it and subscribe after connecting Google.</dd></div>
-        <div><dt>Offline Vault</dt><dd>Save eligible recordings on your Mac for listening without a connection.</dd></div>
-        <div><dt>YouTube Music</dt><dd>Sync your own playlists, edit them in the library overview and restore your connection after restart. <a href="./privacy.html">How Nasti uses Google data</a></dd></div>
-      </dl>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="frame">
+        <p class="eyebrow">Features</p>
+        <h2 id="features-title">Built around your own playlists.</h2>
+        <p class="intro">Sign in once and the archive fills with the playlists you own and the public playlists you subscribe to. Search and playback work without signing in.</p>
+        <ul class="features">
+          <li class="feature glass"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.2"/><rect x="9.5" y="4" width="5" height="16" rx="1.2"/><rect x="16" y="4" width="5" height="16" rx="1.2"/><path d="M9.5 10h5"/></svg></span><h3>3D archive home</h3><p>Every playlist becomes a column of archives you can move through with the arrow keys or the pointer. Hover over one for a side card with its cover, album, length and offline status.</p></li>
+          <li class="feature glass"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M4 10.5h9M4 15h7"/><path d="M17 19.5a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm2-2V9l2-1"/></svg></span><h3>Detail page with synced lyrics</h3><p>Lyrics scroll with the music, and you can click a line to jump to it.</p><p class="note">Sources: LRCLIB, then YouTube Music, then NetEase Cloud Music.</p></li>
+          <li class="feature glass"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5 16 10v4.5L12 17l-4-2.5V10Z"/><path d="M12 12.2 16 10m-4 2.2-4-2.2m4 2.2V17"/><path d="M4.5 9.5A8.5 8.5 0 0 1 19 6.5M19.5 14.5A8.5 8.5 0 0 1 5 17.5"/><path d="m19 3.5v3h-3M5 20.5v-3h3"/></svg></span><h3>360° viewer</h3><p>Open the archive from the detail page and look at the model from any angle.</p></li>
+          <li class="feature glass"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 9A7.5 7.5 0 0 0 6 6.5L4.5 8M4.5 15A7.5 7.5 0 0 0 18 17.5l1.5-1.5"/><path d="M4.5 4v4h4M19.5 20v-4h-4"/></svg></span><h3>Google and YouTube sign-in</h3><p>One click opens your system browser. Your own playlists sync both ways: create or rename a playlist, add or remove tracks, and the changes reach YouTube. Paste a public playlist link to preview it and subscribe.</p></li>
+          <li class="feature glass"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9m-3.5-3.5L12 13l3.5-3.5"/><path d="M4 14.5 5.6 18a1.5 1.5 0 0 0 1.4 1h10a1.5 1.5 0 0 0 1.4-1l1.6-3.5"/></svg></span><h3>Vault offline copies</h3><p>Save tracks to the Vault and keep listening without a connection. Manage storage in Settings.</p></li>
+          <li class="feature glass"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m10.5 9.5 4 2.5-4 2.5Z"/></svg></span><h3>MV playback</h3><p>Switch to the video tab to watch the track’s own video, or an official music video matched by title and artist.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="example" aria-labelledby="example-title">
+      <div class="frame example">
+        <div class="example-copy">
+          <p class="eyebrow">Featured example</p>
+          <h2 id="example-title">From playlist to title track.</h2>
+          <p>The screenshots use the <em lang="zh-Hant">直到大地變成一顆酸橙 (Original Soundtrack)</em> from Monster Siren Records, in its original order, with the title track selected. The title track is second in the original playlist.</p>
+          <p>Gold marks what you have selected. Green appears only on the track that is playing.</p>
+          <div class="link-row">
+            <a class="chip glass" href="https://music.youtube.com/playlist?list=OLAK5uy_muPAf3cDjEGtAf8Dxo370mJzvnzbocDjk">Soundtrack playlist<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10v10M19 5 6 18"/></svg></a>
+            <a class="chip glass" href="https://music.youtube.com/watch?v=NscanMhMPgE">Title track<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10v10M19 5 6 18"/></svg></a>
+            <a class="chip glass" href="https://monster-siren.hypergryph.com/music/697674">Official release<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10v10M19 5 6 18"/></svg></a>
+          </div>
+        </div>
+        <div class="example-card glass" aria-label="Example playlist card">
+          <div class="card-head"><span class="code">PLAYLIST</span><strong lang="zh-Hant">直到大地變成一顆酸橙 (Original Soundtrack)</strong><span>Monster Siren Records</span></div>
+          <ol class="track-list">
+            <li class="muted" aria-hidden="true"><span class="no">01</span><span><span class="title">· · ·</span></span><span></span></li>
+            <li class="selected" aria-current="true"><span class="no">02</span><span><span class="title" lang="zh-Hant">直到大地變成一顆酸橙</span><span class="sub">Monster Siren Records</span></span><span class="playing-badge"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Now playing</span></li>
+            <li class="muted" aria-hidden="true"><span class="no">03</span><span><span class="title">· · ·</span></span><span></span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="get" aria-labelledby="get-title">
+      <div class="frame">
+        <p class="eyebrow">Get Nasti</p>
+        <h2 id="get-title">Install in a minute.</h2>
+        <p class="intro">Nasti is free and open source. Builds for Apple Silicon Macs are published on GitHub Releases.</p>
+        <ol class="steps">
+          <li class="glass"><strong>Download</strong>Get the Apple Silicon DMG from the latest GitHub release.</li>
+          <li class="glass"><strong>Install</strong>Open the disk image and drag Nasti to Applications. The archive starts empty.</li>
+          <li class="glass"><strong>Connect</strong>Choose <em>Continue with Google</em> to sync your playlists, or search and play right away.</li>
+        </ol>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/xiaotwu/Nasti/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>Download for Mac</a>
+          <a class="button secondary glass" href="./guide.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Zm16 0A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/></svg>Read the guide</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="credits" aria-labelledby="credits-title">
+      <div class="frame">
+        <p class="eyebrow">Acknowledgements</p>
+        <h2 id="credits-title">Assets and acknowledgements.</h2>
+        <p class="intro">Nasti is an independent <em>Arknights</em> fan project.</p>
+        <dl class="credits">
+          <div><dt>Character and artwork</dt><dd>The cover portrait draws on Nasti’s Elite 2 artwork, and the double-ring mark references the Rhine Lab emblem. The original character and emblem belong to Hypergryph and their respective rights holders.</dd><dd><a href="https://ak.hypergryph.com/cvintro">Arknights · Rhine Lab</a></dd></div>
+          <div><dt>Archive model and interface</dt><dd>The archive model and motion draw on LBEILC’s RhineLabUI. The music interface also takes inspiration from RonaldDeng’s Rhine-Music-Demo. Both upstream projects use the MIT license.</dd><dd><a href="https://github.com/LBEILC/RhineLabUI/blob/12cc5e4013acb9408f753ff71de6b8492299b7c8/LICENSE">RhineLabUI · MIT</a> · <a href="https://github.com/RonaldDeng/Rhine-Music-Demo/blob/main/LICENSE">Rhine-Music-Demo · MIT</a></dd></div>
+          <div><dt>Featured track and cover art</dt><dd>The screenshots feature the title track of <em lang="zh-Hant">直到大地變成一顆酸橙 (Original Soundtrack)</em> and its official album cover from Monster Siren Records (MSR).</dd><dd><a href="https://monster-siren.hypergryph.com/music/697674">Official release</a></dd></div>
+        </dl>
+        <div class="license glass">
+          <code>GPL-3.0-or-later</code>
+          <p>Nasti’s source code is licensed under the GNU General Public License version 3 or later.</p>
+          <p>Third-party artwork, marks, models, and recordings retain their respective rights and licenses. <a href="https://spdx.org/licenses/GPL-3.0-or-later.html">Read the full license</a> · <a href="https://github.com/xiaotwu/Nasti/blob/main/NOTICE.md">Third-party notices</a></p>
+        </div>
+      </div>
     </section>
   </main>
   <footer class="site-footer">
     <div class="frame footer-inner">
-      <p>Nasti <span class="footer-divider" aria-hidden="true">/</span> Maintained by <a href="https://github.com/xiaotwu">Tony</a></p>
+      <p>Nasti · GPL-3.0-or-later · Maintained by <a href="https://github.com/xiaotwu">Tony</a></p>
       <nav aria-label="Footer">
         <a href="./privacy.html">Privacy policy</a>
         <a href="./terms.html">Terms of use</a>
         <a href="https://github.com/xiaotwu/Nasti/issues">Support</a>
+        <a href="https://github.com/xiaotwu/Nasti">GitHub</a>
       </nav>
     </div>
   </footer>
