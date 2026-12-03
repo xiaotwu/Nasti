@@ -76,7 +76,7 @@
 <p>偏好和 Vault 副本保留在你的 Mac 本机。公开搜索以及查找曲目的官方 MV 时，Nasti 会把搜索词或歌名与歌手发送给 YouTube Music。播放地址由本地安装的 yt-dlp 解析，只获取你请求所需的媒体。</p>
       <h2 id="lyrics">歌词</h2>
 <p>打开曲目时，Nasti 依次向三个服务查询歌词：<a href="https://lrclib.net">LRCLIB</a>、YouTube Music、网易云音乐（<a href="https://music.163.com">music.163.com</a>）。Nasti 只发送歌名、歌手、专辑和时长，向 YouTube Music 查询时另发送视频 ID；不会向这些服务发送你的 Google 账号信息、令牌或歌单详情。</p>
-<p>已找到的歌词在本次运行期间保留在内存中，避免重复请求。</p>
+<p>已找到的歌词（以及翻译）会保存在本机的缓存文件夹（<code>~/.nasti/cache</code>）中，下次打开同一首歌时立即显示、离线也能看。保存的歌词最多保留 90 天（「没有歌词」的结果保留 3 天），不含任何账号数据；删除该文件夹即可清除，歌词页的<strong>重新查找</strong>会替换已保存的结果。</p>
       <h2 id="sharing-and-service-providers">数据共享与服务提供方</h2>
 <ul>
 <li><strong>Google 和 YouTube</strong> 直接接收来自你 Mac 的 OAuth、歌单、公开搜索、歌词和媒体请求。Google 和 YouTube 按照 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>处理其服务产生的数据和浏览器 Cookie。</li>

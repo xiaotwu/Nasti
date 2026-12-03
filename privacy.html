@@ -76,7 +76,7 @@
 <p>Nasti stores application preferences and Vault copies on your Mac. Public search, and the search for a track’s official music video, send your search terms or the track title and artist to YouTube Music. Playback is resolved with the locally installed yt-dlp tool, and only the media needed for your request is fetched.</p>
       <h2 id="lyrics">Lyrics</h2>
 <p>When you open a track, Nasti looks up its lyrics from three services in this order: <a href="https://lrclib.net">LRCLIB</a>, YouTube Music, then NetEase Cloud Music (<a href="https://music.163.com">music.163.com</a>). Nasti sends only the track title, artist, album and duration, and for YouTube Music the video ID. It does not send your Google account information, tokens, or playlist details to these services.</p>
-<p>Nasti keeps lyrics it has found in memory during the current app session so it does not request them again.</p>
+<p>Nasti saves the lyrics it has found, and any translations, in its cache folder on your Mac (<code>~/.nasti/cache</code>), so a track’s lyrics open at once and offline. Saved lyrics are kept for up to 90 days (a “no lyrics” answer for 3 days) and contain no account data; deleting the folder removes them, and <strong>Search again</strong> on the lyrics page replaces them.</p>
       <h2 id="sharing-and-service-providers">Sharing and service providers</h2>
 <ul>
 <li><strong>Google and YouTube</strong> receive OAuth, playlist, public search, lyrics and media requests directly from your Mac. Google and YouTube handle their services and any browser cookies under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
