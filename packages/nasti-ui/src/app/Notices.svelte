@@ -10,7 +10,11 @@
     <div class="notice" class:error={notice.tone === "error"} role={notice.tone === "error" ? "alert" : "status"}
       transition:fly={{ y: 10, duration: 160 }}>
       <span>{notice.text}</span>
-      <button type="button" aria-label={t("关闭提示", "Dismiss")} onclick={() => ui.dismiss(notice.id)}><Icon name="close" size="12px" /></button>
+      {#each notice.actions ?? [] as action (action.label)}
+        <button type="button" class="action" class:primary={action.primary}
+          onclick={() => { ui.dismiss(notice.id); action.run(); }}>{action.label}</button>
+      {/each}
+      <button type="button" class="close" aria-label={t("关闭提示", "Dismiss")} onclick={() => ui.dismiss(notice.id)}><Icon name="close" size="12px" /></button>
     </div>
   {/each}
 </div>
@@ -31,6 +35,14 @@
     -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
   }
   .notice.error { border-left-color: var(--danger); }
-  button { border: 0; background: none; color: var(--ink-3); cursor: pointer; display: grid; padding: 4px; border-radius: 50%; }
-  button:hover { background: var(--hover); color: var(--ink); }
+  .notice:has(.action) { border-left-color: var(--selected); }
+  .close { border: 0; background: none; color: var(--ink-3); cursor: pointer; display: grid; padding: 4px; border-radius: 50%; }
+  .close:hover { background: var(--hover); color: var(--ink); }
+  .action {
+    border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap;
+    padding: 4px 12px; border-radius: var(--radius-pill); font-size: var(--text-sm);
+  }
+  .action:hover { background: var(--hover); }
+  .action.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+  .action.primary:hover { filter: brightness(1.06); background: var(--primary); }
 </style>

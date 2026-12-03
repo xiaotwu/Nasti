@@ -4,6 +4,7 @@ import { onlinePlaylists, onlineSongs, onlineVideos, previewChannel, previewColu
 import { playlistReference } from "../state/links";
 import { previewLyrics } from "../../fixtures/lyrics";
 import { idlePlayback, type Backend } from "./backend";
+import pkg from "../../package.json";
 
 const signedInKey = "nasti.preview.signedIn";
 const subscriptionsKey = "nasti.preview.subscriptions";
@@ -118,6 +119,11 @@ export function previewBackend(): Backend {
 
   return {
     kind: "preview",
+    app: {
+      version: async () => pkg.version,
+      checkUpdate: () => delay({ currentVersion: pkg.version, availableVersion: null }, 600),
+      async installUpdate() { await delay(null); },
+    },
     account: {
       status: () => delay({
         canConnect: true, connected: signedIn(), channelId: signedIn() ? previewChannel.channelId : null,
@@ -263,6 +269,7 @@ export function previewBackend(): Backend {
       return delay(structuredClone({ songs, videos, playlists }), 900);
     },
     playback: {
+      tools: async () => ({ ytDlp: true, deno: true }),
       load: async ({ videoId, positionMs, autoplay }) => player.load(videoId, positionMs, autoplay),
       state: async () => player.state(),
       setPlaying: async playing => player.setPlaying(playing),

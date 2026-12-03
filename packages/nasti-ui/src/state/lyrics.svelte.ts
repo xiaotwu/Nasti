@@ -19,6 +19,7 @@ class Lyrics {
     return entry ?? { status: "loading" };
   }
 
+  /** Ask the sources again, ignoring saved lyrics (a failed lookup, or wrong or missing lyrics). */
   retry(track: TrackItem): void {
     void this.load(track, true);
   }
@@ -41,6 +42,7 @@ class Lyrics {
         // Playlist entries often lack a length; the player knows it once the track is loaded,
         // and a known length lets the search-based sources tell recordings apart.
         durationSec: track.durationSec || this.playingLength(track),
+        refresh: force,
       });
       this.entries[track.videoId] = { status: "done", result };
     } catch {

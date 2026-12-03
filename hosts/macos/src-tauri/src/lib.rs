@@ -1,6 +1,7 @@
 //! Load-Bearing Crew (应急承重小组) — Unified macOS & Windows 11 Tauri v2 Host
 
 mod app_update;
+mod host_messages;
 #[cfg(target_os = "macos")]
 mod app_update_install;
 mod catalog_commands;
@@ -39,11 +40,11 @@ pub fn run() {
             catalog_commands::vault_get_storage_stats,
             catalog_commands::vault_list_tracks,
             catalog_commands::vault_set_storage_limit,
-            catalog_commands::lyrics_get_synced,
             catalog_commands::catalog_preview_youtube_playlist,
             catalog_commands::lyrics_lookup,
             catalog_commands::catalog_find_music_video,
             catalog_commands::playback_preload,
+            catalog_commands::media_tools_status,
             playback::playback_load,
             playback::playback_get_state,
             playback::playback_set_playing,

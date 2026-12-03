@@ -9,6 +9,7 @@ fn lookup(video_id: &str, title: &str, artist: &str, album: Option<&str>, durati
         artist: artist.into(),
         album: album.map(Into::into),
         duration_sec,
+        refresh: false,
     }
 }
 

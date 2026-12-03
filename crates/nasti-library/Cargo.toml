@@ -12,6 +12,7 @@ thiserror.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 tokio.workspace = true
 sha2 = "0.10"
+fast2s = "0.3.1"
 
 [dev-dependencies]
 axum.workspace = true

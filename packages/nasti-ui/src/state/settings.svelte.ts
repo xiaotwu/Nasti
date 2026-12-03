@@ -19,6 +19,8 @@ class Settings {
   quality = $state<SceneQualityPreset>(read("nasti.quality", ["performance", "balanced", "high", "ultra"] as const, "high"));
   powerSaving = $state(read("nasti.powerSaving", ["on", "off"] as const, "off") === "on");
   silhouette = $state(read("nasti.silhouette", ["on", "off"] as const, "on") === "on");
+  /** Show a translation under each lyric line when the lyrics have one. */
+  lyricTranslations = $state(read("nasti.lyricTranslations", ["on", "off"] as const, "on") === "on");
   shortcuts = $state<ShortcutBindings>(loadShortcutBindings(localStorage.getItem("nasti.shortcuts")));
 
   private systemReduced = $state(matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -42,6 +44,7 @@ class Settings {
   setQuality(value: SceneQualityPreset) { this.quality = value; write("nasti.quality", value); }
   setPowerSaving(on: boolean) { this.powerSaving = on; write("nasti.powerSaving", on ? "on" : "off"); }
   setSilhouette(on: boolean) { this.silhouette = on; write("nasti.silhouette", on ? "on" : "off"); }
+  setLyricTranslations(on: boolean) { this.lyricTranslations = on; write("nasti.lyricTranslations", on ? "on" : "off"); }
 
   bind(action: ShortcutAction, chord: string | null): void {
     this.shortcuts = { ...this.shortcuts, [action]: chord };

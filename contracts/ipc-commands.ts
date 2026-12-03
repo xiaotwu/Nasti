@@ -74,6 +74,8 @@ export interface LyricsLookup {
   artist: string;
   album?: string | null;
   durationSec: number;
+  /** Ask the sources again, ignoring saved results. */
+  refresh?: boolean;
 }
 
 export interface LyricsResult {
@@ -125,6 +127,12 @@ export interface PlaybackOutput {
   kind: "builtin" | "headphones" | "display" | "speaker" | "other";
 }
 
+/** yt-dlp resolves YouTube streams; deno solves YouTube's player challenges for it. */
+export interface MediaToolsStatus {
+  ytDlp: boolean;
+  deno: boolean;
+}
+
 export interface PlaybackOutputs {
   supported: boolean;
   selectedDeviceId: string | null;
@@ -144,6 +152,9 @@ export interface PlaybackController {
   playback_cancel_preparation(args: { switchId: number }): Promise<void>;
   /** Resolve a track ahead of time (the next in the queue), so it starts at once. Best effort. */
   playback_preload(args: { videoId: string }): Promise<void>;
+  app_update_check(): Promise<AppUpdateStatus>;
+  app_update_install(args: AppUpdateInstallArgs): Promise<void>;
+  media_tools_status(): Promise<MediaToolsStatus>;
 }
 
 export interface AuthorizedCatalog {
@@ -215,7 +226,6 @@ export interface NastiIpcContract extends PlaybackController {
   vault_get_storage_stats(): Promise<StorageStats>;
   vault_list_tracks(): Promise<VaultItem[]>;
   vault_set_storage_limit(args: { limitBytes: number }): Promise<void>;
-  lyrics_get_synced(args: { videoId: string }): Promise<LyricLine[]>;
   lyrics_lookup(args: LyricsLookup): Promise<LyricsResult>;
 }
 

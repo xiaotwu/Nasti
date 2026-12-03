@@ -314,18 +314,16 @@ impl MediaPipe {
         }
         #[cfg(target_os = "macos")]
         if mode == "video" {
-            match self.registry.youtube.resolve_video(id).await {
-                Ok((video, audio)) => {
-                    let kind = if audio.is_some() { YoutubeKind::PairVideo } else { YoutubeKind::Single };
-                    let mut source = register(mode, OriginalMedia::Youtube(YoutubeSource::new(id, mode, kind, video)))?;
-                    if let Some(audio) = audio {
-                        // The audio paired with this video must keep the extractor's common timeline.
-                        source.companion =
-                            Some(Box::new(self.begin_youtube_companion(&key, id, audio)?));
-                    }
-                    return Ok(source);
+            // The separately encoded streams may be unavailable to this client; then fall through.
+            if let Ok((video, audio)) = self.registry.youtube.resolve_video(id).await {
+                let kind = if audio.is_some() { YoutubeKind::PairVideo } else { YoutubeKind::Single };
+                let mut source = register(mode, OriginalMedia::Youtube(YoutubeSource::new(id, mode, kind, video)))?;
+                if let Some(audio) = audio {
+                    // The audio paired with this video must keep the extractor's common timeline.
+                    source.companion =
+                        Some(Box::new(self.begin_youtube_companion(&key, id, audio)?));
                 }
-                Err(_) => {} // The separately encoded streams may be unavailable to this client.
+                return Ok(source);
             }
         }
         let stream = self.registry.youtube.resolve(id, mode).await?;

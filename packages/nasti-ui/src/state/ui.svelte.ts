@@ -5,6 +5,9 @@ export type Panel = "search" | "account" | "vault" | null;
 import type { WordmarkVariant } from "../app/Wordmark.svelte";
 import type { TrackItem } from "../ipc/backend";
 
+export interface NoticeAction { label: string; primary?: boolean; run: () => void }
+export interface Notice { id: number; text: string; tone: "info" | "error"; actions?: NoticeAction[] }
+
 class Ui {
   wordmark = $state<WordmarkVariant>("portrait");
   route = $state<Route>("home");
@@ -13,12 +16,13 @@ class Ui {
   /** The track the detail page is about: an extracted cassette, the playing track, or a row picked in its list. */
   detailTrack = $state<TrackItem | null>(null);
   /** Short messages at the top right (downloads finishing, actions failing). */
-  notices = $state<{ id: number; text: string; tone: "info" | "error" }[]>([]);
+  notices = $state<Notice[]>([]);
   private noticeId = 0;
-  notice(text: string, tone: "info" | "error" = "info"): void {
+  /** A short message; with `actions` it stays until one is chosen or it is closed. */
+  notice(text: string, tone: "info" | "error" = "info", actions?: NoticeAction[]): void {
     const id = ++this.noticeId;
-    this.notices = [...this.notices.slice(-2), { id, text, tone }];
-    setTimeout(() => { this.notices = this.notices.filter(n => n.id !== id); }, tone === "error" ? 7000 : 4000);
+    this.notices = [...this.notices.slice(-2), { id, text, tone, actions }];
+    if (!actions?.length) setTimeout(() => { this.notices = this.notices.filter(n => n.id !== id); }, tone === "error" ? 7000 : 4000);
   }
   dismiss(id: number): void { this.notices = this.notices.filter(n => n.id !== id); }
 

@@ -1,5 +1,6 @@
+use crate::host_messages::HostError;
 use crate::models::{
-    AlbumRef, ArtistRef, LyricLine, LyricsLookup, LyricsResult, LyricsSource, MediaMode, PlaylistColumn, SearchResults, StorageStats, TrackItem, VaultItem,
+    AlbumRef, ArtistRef, LyricsLookup, LyricsResult, LyricsSource, MediaMode, PlaylistColumn, SearchResults, StorageStats, TrackItem, VaultItem,
     YoutubePlaylistSummary, YoutubePrivacy,
 };
 use crate::runtime_storage::RuntimeStorage;
@@ -142,6 +143,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         &data.join("youtube-oauth-client.json"),
     );
     app.manage(crate::youtube_commands::YoutubeService(youtube));
+    let saved_lyrics = runtime.cache_dir.join("lyrics");
     app.manage(runtime);
     app.manage(MediaServices {
         catalog,
@@ -149,7 +151,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         library,
         vault,
         pipe,
-        lyrics: LyricsService::new()?,
+        lyrics: LyricsService::new()?.with_saved_lyrics(saved_lyrics),
         music_videos: Mutex::default(),
         _data_lock: data_lock,
     });
@@ -169,6 +171,14 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         }
     });
     Ok(())
+}
+
+/// Whether yt-dlp and deno are installed, so the interface can explain a failure to play.
+#[tauri::command]
+pub(crate) fn media_tools_status() -> crate::models::MediaToolsStatus {
+    // The same contract type, compiled into each crate.
+    let tools = nasti_media::media_tools();
+    crate::models::MediaToolsStatus { yt_dlp: tools.yt_dlp, deno: tools.deno }
 }
 
 /// Whether `id` can start at once; false only for a YouTube track that still needs yt-dlp.
@@ -262,7 +272,7 @@ pub struct StorageLimitArgs {
 pub(crate) async fn catalog_fetch_columns(
     state: State<'_, MediaServices>,
     youtube: State<'_, crate::youtube_commands::YoutubeService>,
-) -> Result<Vec<PlaylistColumn>, String> {
+) -> Result<Vec<PlaylistColumn>, HostError> {
     let account = youtube
         .0
         .as_ref()
@@ -284,7 +294,7 @@ pub(crate) async fn catalog_search(
     args: SearchArgs,
     state: State<'_, MediaServices>,
     youtube: State<'_, crate::youtube_commands::YoutubeService>,
-) -> Result<SearchResults, String> {
+) -> Result<SearchResults, HostError> {
     let query = args.query.trim();
     let filter = args.filter.as_str();
     if query.is_empty() {
@@ -298,7 +308,7 @@ pub(crate) async fn catalog_search(
         Ok(results) => public_search_results(results),
         Err(error) => match &youtube.0 {
             Ok(service) if service.status().connected => service.search(query, filter).await?,
-            _ => return Err(error_string(error)),
+            _ => return Err(error_string(error).into()),
         },
     };
     for track in results.songs.iter_mut().chain(&mut results.videos) {
@@ -329,7 +339,7 @@ pub struct PlaylistPreviewArgs {
 pub(crate) async fn catalog_preview_youtube_playlist(
     args: PlaylistPreviewArgs,
     state: State<'_, MediaServices>,
-) -> Result<PlaylistColumn, String> {
+) -> Result<PlaylistColumn, HostError> {
     let id = playlist_id(&args.reference).map_err(|_| "NOT_A_PLAYLIST".to_owned())?;
     let list = state
         .pipe
@@ -425,7 +435,7 @@ pub(crate) async fn vault_download_track(
     args: DownloadArgs,
     state: State<'_, MediaServices>,
     youtube: State<'_, crate::youtube_commands::YoutubeService>,
-) -> Result<TrackItem, String> {
+) -> Result<TrackItem, HostError> {
     if let Some(record) = state
         .library
         .archive_recording(&args.video_id)
@@ -498,7 +508,7 @@ pub(crate) async fn vault_download_track(
 pub(crate) async fn vault_remove_track(
     args: TrackArgs,
     state: State<'_, MediaServices>,
-) -> Result<bool, String> {
+) -> Result<bool, HostError> {
     let youtube_key = state.youtube_key(&args.video_id);
     let removed = state
         .pipe
@@ -518,7 +528,7 @@ pub(crate) async fn vault_remove_track(
 #[tauri::command]
 pub(crate) async fn vault_get_storage_stats(
     state: State<'_, MediaServices>,
-) -> Result<StorageStats, String> {
+) -> Result<StorageStats, HostError> {
     let vault = Arc::clone(&state.vault);
     let (used_bytes, limit_bytes, track_count) =
         tauri::async_runtime::spawn_blocking(move || vault.stats())
@@ -535,7 +545,7 @@ pub(crate) async fn vault_get_storage_stats(
 #[tauri::command]
 pub(crate) async fn vault_list_tracks(
     state: State<'_, MediaServices>,
-) -> Result<Vec<VaultItem>, String> {
+) -> Result<Vec<VaultItem>, HostError> {
     let vault = Arc::clone(&state.vault);
     let items = tauri::async_runtime::spawn_blocking(move || vault.items())
         .await
@@ -558,12 +568,12 @@ pub(crate) async fn vault_list_tracks(
 pub(crate) async fn vault_set_storage_limit(
     args: StorageLimitArgs,
     state: State<'_, MediaServices>,
-) -> Result<(), String> {
+) -> Result<(), HostError> {
     let vault = Arc::clone(&state.vault);
     tauri::async_runtime::spawn_blocking(move || vault.set_limit(args.limit_bytes))
         .await
         .map_err(error_string)?
-        .map_err(error_string)
+        .map_err(|error| error_string(error).into())
 }
 
 #[derive(Deserialize)]
@@ -580,7 +590,7 @@ pub struct MusicVideoArgs {
 pub(crate) async fn catalog_find_music_video(
     args: MusicVideoArgs,
     state: State<'_, MediaServices>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, HostError> {
     if let Some(known) = state.music_videos.lock().await.get(&args.video_id) {
         return Ok(known.clone());
     }
@@ -598,7 +608,7 @@ pub(crate) async fn catalog_find_music_video(
 pub(crate) async fn lyrics_lookup(
     args: LyricsLookup,
     state: State<'_, MediaServices>,
-) -> Result<LyricsResult, String> {
+) -> Result<LyricsResult, HostError> {
     if let Ok(lines) = state.catalog.lyrics(&args.video_id) {
         if !lines.is_empty() {
             return Ok(LyricsResult {
@@ -610,30 +620,7 @@ pub(crate) async fn lyrics_lookup(
             });
         }
     }
-    state.lyrics.lookup(&args).await.map_err(|_| "LYRICS_UNREACHABLE".to_owned())
-}
-
-#[tauri::command]
-pub(crate) async fn lyrics_get_synced(
-    args: TrackArgs,
-    state: State<'_, MediaServices>,
-) -> Result<Vec<LyricLine>, String> {
-    match state.catalog.lyrics(&args.video_id) {
-        Ok(lines) => Ok(lines),
-        Err(error) => {
-            if state
-                .library
-                .archive_recording(&args.video_id)
-                .await
-                .map_err(error_string)?
-                .is_some()
-            {
-                Ok(Vec::new())
-            } else {
-                Err(error_string(error))
-            }
-        }
-    }
+    state.lyrics.lookup(&args).await.map_err(|_| "LYRICS_UNREACHABLE".into())
 }
 
 fn error_string(error: impl std::fmt::Display) -> String {
@@ -652,9 +639,9 @@ pub struct PreloadArgs {
 pub(crate) async fn playback_preload(
     args: PreloadArgs,
     state: State<'_, MediaServices>,
-) -> Result<(), String> {
+) -> Result<(), HostError> {
     if state.youtube_key(&args.video_id).is_none() {
         return Ok(()); // Bundled or archive media needs no resolving.
     }
-    state.pipe.youtube_preload(&args.video_id, "audio").await.map_err(error_string)
+    state.pipe.youtube_preload(&args.video_id, "audio").await.map_err(|error| error_string(error).into())
 }

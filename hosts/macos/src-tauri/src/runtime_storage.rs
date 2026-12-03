@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 pub(crate) const OAUTH_PENDING: &str = ".oauth-client-pending";
 
 pub(crate) struct RuntimeStorage {
+    /// Rebuildable caches (currently saved lyrics).
+    pub(crate) cache_dir: PathBuf,
     pub(crate) updater_dir: PathBuf,
     pub(crate) vault_dir: PathBuf,
     /// Created and recovered at startup; only the tests read the path back.
@@ -37,9 +39,9 @@ impl RuntimeStorage {
 
         let root = private_child(&base, ".nasti")?;
         let cache = private_child(&root, "cache")?;
-        // No native media/cache writer uses this namespace yet. The Vault has
-        // its own aggregate cap, including any copies in temporary storage.
-        private_child(&cache, bundle_id)?;
+        // Rebuildable caches only (saved lyrics). The Vault has its own aggregate cap,
+        // including any copies in temporary storage.
+        let cache_dir = private_child(&cache, bundle_id)?;
         let tmp = private_child(&root, "tmp")?;
         let tmp = private_child(&tmp, bundle_id)?;
         let updater_dir = private_child(&tmp, "updater")?;
@@ -48,6 +50,7 @@ impl RuntimeStorage {
         recover_oauth(&oauth_dir)?;
 
         Ok(Self {
+            cache_dir,
             updater_dir,
             vault_dir,
             #[cfg(test)]

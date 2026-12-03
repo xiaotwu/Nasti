@@ -7,6 +7,8 @@
   import { library } from "../state/library.svelte";
   import { playlists } from "../state/playlists.svelte";
   import { playback } from "../state/playback.svelte";
+  import { tools } from "../state/tools.svelte";
+  import { updates } from "../state/updates.svelte";
   import { ui } from "../state/ui.svelte";
   import { theme } from "../theme/theme.svelte";
   import Home from "../pages/home/Home.svelte";
@@ -55,6 +57,8 @@
       if (params.get("boot") === "0") boot.end();
     }
     await account.refresh();
+    void tools.check();
+    updates.watch();
     void vault.refresh();
     void playback.sync();
     void backend.playback.onRemoteSkip(direction => void (direction === "next" ? playback.next() : playback.previous()));

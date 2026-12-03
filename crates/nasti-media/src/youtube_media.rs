@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::{
     collections::HashMap,
     io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -500,6 +500,8 @@ async fn run_extractor(
     let output = tokio::time::timeout(
         timeout,
         Command::new(extractor())
+            // Opened from Finder, the app's PATH lacks Homebrew, and yt-dlp would not find deno.
+            .env("PATH", tool_path())
             .args([
                 "--ignore-config",
                 "--no-plugin-dirs",
@@ -519,7 +521,7 @@ async fn run_extractor(
     .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "YouTube 请求超时"))?
     .map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
-            io::Error::new(error.kind(), "未找到 yt-dlp，无法读取 YouTube 内容")
+            io::Error::new(error.kind(), "未找到 yt-dlp，请先安装：brew install yt-dlp deno")
         } else {
             error
         }
@@ -530,18 +532,43 @@ async fn run_extractor(
     Ok(output.stdout)
 }
 
+/// Where Homebrew installs command-line tools (Apple silicon, then Intel). An app opened from
+/// Finder does not have these on its PATH.
+#[cfg(target_os = "macos")]
+const TOOL_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin"];
+#[cfg(not(target_os = "macos"))]
+const TOOL_DIRS: &[&str] = &[];
+
+/// The app's PATH with the Homebrew folders added, for yt-dlp and the runtimes it looks up.
+fn tool_path() -> std::ffi::OsString {
+    let mut dirs: Vec<PathBuf> = TOOL_DIRS.iter().map(PathBuf::from).collect();
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path).filter(|dir| !TOOL_DIRS.iter().any(|tool| dir == Path::new(tool))));
+    }
+    std::env::join_paths(dirs).unwrap_or_default()
+}
+
+/// The first executable called `name` in the Homebrew folders or on PATH.
+fn find_tool(name: &str) -> Option<PathBuf> {
+    std::env::split_paths(&tool_path())
+        .map(|dir| dir.join(name))
+        .find(|path| path.is_file())
+}
+
 fn extractor() -> PathBuf {
     if let Some(path) = std::env::var_os("NASTI_YT_DLP").filter(|path| !path.is_empty()) {
         return path.into();
     }
-    #[cfg(target_os = "macos")]
-    for path in ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp"] {
-        let path = PathBuf::from(path);
-        if path.is_file() {
-            return path;
-        }
+    find_tool("yt-dlp").unwrap_or_else(|| "yt-dlp".into())
+}
+
+/// Whether the tools YouTube playback needs are installed (see `MediaToolsStatus`).
+pub fn media_tools() -> crate::models::MediaToolsStatus {
+    crate::models::MediaToolsStatus {
+        yt_dlp: std::env::var_os("NASTI_YT_DLP").is_some_and(|path| Path::new(&path).is_file())
+            || find_tool("yt-dlp").is_some(),
+        deno: find_tool("deno").is_some(),
     }
-    "yt-dlp".into()
 }
 
 fn allowed_cdn(url: &Url) -> bool {
@@ -597,6 +624,18 @@ mod tests {
 
     fn stream(expires: Option<u64>) -> YoutubeStream {
         YoutubeStream { url: Url::parse("https://rr1---sn-x.googlevideo.com/videoplayback").unwrap(), size: 10, expires }
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn tools_are_found_in_homebrew_even_without_it_on_path() {
+        let path = tool_path();
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        assert_eq!(dirs[0], Path::new("/opt/homebrew/bin"));
+        assert_eq!(dirs[1], Path::new("/usr/local/bin"));
+        for tool in TOOL_DIRS {
+            assert_eq!(dirs.iter().filter(|dir| *dir == Path::new(tool)).count(), 1, "{tool} listed once");
+        }
     }
 
     /// Live check against YouTube: `cargo test -p nasti-media -- --ignored --nocapture resolves_live`.

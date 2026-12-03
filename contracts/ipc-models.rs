@@ -93,9 +93,12 @@ pub struct LyricsLookup {
     pub artist: String,
     pub album: Option<String>,
     pub duration_sec: u32,
+    /// Ask the sources again, ignoring saved results ("re-search" on the lyrics page).
+    #[serde(default)]
+    pub refresh: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricsResult {
     pub source: Option<LyricsSource>,
@@ -239,6 +242,15 @@ pub struct PlaybackOutput {
     pub id: String,
     pub name: String,
     pub kind: PlaybackOutputKind,
+}
+
+/// The command-line tools YouTube playback relies on: `yt-dlp` resolves streams, `deno` solves
+/// YouTube's player challenges for it.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaToolsStatus {
+    pub yt_dlp: bool,
+    pub deno: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

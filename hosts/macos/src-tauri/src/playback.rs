@@ -1,3 +1,4 @@
+use crate::host_messages::HostError;
 use crate::models::{
     PlaybackCancelArgs, PlaybackCommitArgs, PlaybackLoadArgs, PlaybackOutputArgs, PlaybackOutputs,
     PlaybackPlayingArgs, PlaybackPrepareArgs, PlaybackSeekArgs, PlaybackSnapshot,
@@ -9,82 +10,82 @@ use tauri::{AppHandle, WebviewWindow};
 pub(crate) async fn playback_load(
     app: AppHandle,
     args: PlaybackLoadArgs,
-) -> Result<PlaybackSnapshot, String> {
-    native::load(app, args).await
+) -> Result<PlaybackSnapshot, HostError> {
+    native::load(app, args).await.map_err(HostError::from)
 }
 
 #[tauri::command]
-pub(crate) async fn playback_get_state(app: AppHandle) -> Result<PlaybackSnapshot, String> {
-    native::state(app).await
+pub(crate) async fn playback_get_state(app: AppHandle) -> Result<PlaybackSnapshot, HostError> {
+    native::state(app).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_set_playing(
     app: AppHandle,
     args: PlaybackPlayingArgs,
-) -> Result<PlaybackSnapshot, String> {
-    native::set_playing(app, args.playing).await
+) -> Result<PlaybackSnapshot, HostError> {
+    native::set_playing(app, args.playing).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_seek(
     app: AppHandle,
     args: PlaybackSeekArgs,
-) -> Result<PlaybackSnapshot, String> {
-    native::seek(app, args.position_ms).await
+) -> Result<PlaybackSnapshot, HostError> {
+    native::seek(app, args.position_ms).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_set_volume(
     app: AppHandle,
     args: PlaybackVolumeArgs,
-) -> Result<PlaybackSnapshot, String> {
-    native::set_volume(app, args.volume).await
+) -> Result<PlaybackSnapshot, HostError> {
+    native::set_volume(app, args.volume).await.map_err(HostError::from)
 }
 
 #[tauri::command]
-pub(crate) async fn playback_list_outputs(app: AppHandle) -> Result<PlaybackOutputs, String> {
-    native::list_outputs(app).await
+pub(crate) async fn playback_list_outputs(app: AppHandle) -> Result<PlaybackOutputs, HostError> {
+    native::list_outputs(app).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_set_output(
     app: AppHandle,
     args: PlaybackOutputArgs,
-) -> Result<PlaybackOutputs, String> {
-    native::set_output(app, args.device_id).await
+) -> Result<PlaybackOutputs, HostError> {
+    native::set_output(app, args.device_id).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_set_video_frame(
     window: WebviewWindow,
     args: PlaybackVideoFrameArgs,
-) -> Result<(), String> {
-    native::set_video_frame(window, args.frame).await
+) -> Result<(), HostError> {
+    native::set_video_frame(window, args.frame).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_prepare(
     app: AppHandle,
     args: PlaybackPrepareArgs,
-) -> Result<(), String> {
-    native::prepare(app, args).await
+) -> Result<(), HostError> {
+    native::prepare(app, args).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_commit(
     app: AppHandle,
     args: PlaybackCommitArgs,
-) -> Result<PreparedPlayback, String> {
-    native::commit(app, args).await
+) -> Result<PreparedPlayback, HostError> {
+    native::commit(app, args).await.map_err(HostError::from)
 }
 
 #[tauri::command]
 pub(crate) async fn playback_cancel_preparation(
     app: AppHandle,
     args: PlaybackCancelArgs,
-) -> Result<(), String> {
-    native::cancel_preparation(app, args.switch_id).await
+) -> Result<(), HostError> {
+    native::cancel_preparation(app, args.switch_id).await.map_err(HostError::from)
 }
 
 pub(crate) use native::{install_remote_skip, shutdown};

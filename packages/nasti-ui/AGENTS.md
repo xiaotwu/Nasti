@@ -4,7 +4,7 @@ Svelte 5 + TypeScript interface for the Nasti desktop host (rebuilt 2026-12; it 
 
 ## Sources of truth
 
-- Design: the maintainer's design decisions (the 2026-11-16 design and the rebuild decision log D1–D13, kept locally and not published). Ask the maintainer before changing an approved design.
+- Design: the maintainer's design decisions (the 2026-11-16 design and the rebuild decision log, kept locally and not published). Ask the maintainer before changing an approved design.
 - Wire contract: `contracts/ipc-commands.ts` (read-only from here). 3D scene: `contracts/scene-bridge.ts`.
 
 ## Rules
@@ -33,6 +33,7 @@ fixtures/        mock YouTube library for the browser preview
 
 ```bash
 pnpm --filter @nasti/nasti-ui check
+pnpm --filter @nasti/nasti-ui test    # shortcut bindings + Vitest state tests (tests/, fake host)
 pnpm --filter @nasti/nasti-ui build
 ```
 

@@ -1,10 +1,10 @@
 import type {
-  LyricsLookup, LyricsResult, MediaMode, PlaybackOutputs, PlaybackSnapshot, PlaybackVideoFrame, PlaylistColumn,
+  AppUpdateStatus, LyricsLookup, LyricsResult, MediaMode, MediaToolsStatus, PlaybackOutputs, PlaybackSnapshot, PlaybackVideoFrame, PlaylistColumn,
   PreparedPlayback, SearchResults, StorageStats, TrackItem, VaultItem, YoutubeStatus,
 } from "../../../../contracts/ipc-commands";
 
 export type {
-  LyricLine, LyricsResult, PlaybackVideoFrame, StorageStats, VaultItem, PlaybackOutput, PlaybackOutputs, PlaybackSnapshot, PlaylistColumn, SearchResults, TrackItem, YoutubeStatus,
+  LyricLine, LyricsResult, MediaToolsStatus, PlaybackVideoFrame, StorageStats, VaultItem, PlaybackOutput, PlaybackOutputs, PlaybackSnapshot, PlaylistColumn, SearchResults, TrackItem, YoutubeStatus,
 } from "../../../../contracts/ipc-commands";
 
 /**
@@ -13,6 +13,14 @@ export type {
  */
 export interface Backend {
   readonly kind: "desktop" | "preview";
+  app: {
+    /** The installed app's version (the bundle's, not this interface package's). */
+    version(): Promise<string>;
+    /** A newer signed release on GitHub, if any (`availableVersion`). */
+    checkUpdate(): Promise<AppUpdateStatus>;
+    /** Download, verify and install `version` in place, then restart. */
+    installUpdate(version: string): Promise<void>;
+  };
   account: {
     status(): Promise<YoutubeStatus>;
     connect(): Promise<void>;
@@ -61,6 +69,8 @@ export interface Backend {
   /** Lyrics for a track (decision D7). Rejects only when no source could be reached. */
   lyrics(lookup: LyricsLookup): Promise<LyricsResult>;
   playback: {
+    /** Whether yt-dlp and deno, which YouTube playback needs, are installed. */
+    tools(): Promise<MediaToolsStatus>;
     load(args: { videoId: string; title?: string; artist?: string; positionMs?: number; autoplay?: boolean }): Promise<PlaybackSnapshot>;
     state(): Promise<PlaybackSnapshot>;
     setPlaying(playing: boolean): Promise<PlaybackSnapshot>;

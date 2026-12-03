@@ -34,7 +34,8 @@
   const trackKey = (track: TrackItem) => `track:${track.entryId ?? track.videoId}`;
 
   function message(error: string): string {
-    if (error.includes("公开歌单") || error.includes("歌单 ID") || error.includes("找不到该 YouTube 歌单")) return t("无法读取这个歌单，它可能不是公开歌单。", "This playlist could not be read. It may not be public.");
+    // The host's messages arrive in the interface language (Chinese or English).
+    if (["公开歌单", "歌单 ID", "找不到该 YouTube 歌单", "may not be public", "playlist ID", "playlist wasn’t found"].some(part => error.includes(part))) return t("无法读取这个歌单，它可能不是公开歌单。", "This playlist could not be read. It may not be public.");
     if (error.includes("NOT_A_PLAYLIST")) return t("这不是有效的 YouTube 歌单链接。", "That is not a valid YouTube playlist link.");
     if (error.includes("SIGN_IN_REQUIRED")) return t("订阅需要先连接 Google 账号。", "Connect a Google account to subscribe.");
     // Otherwise the host's own explanation (it writes them for people), else a generic line.

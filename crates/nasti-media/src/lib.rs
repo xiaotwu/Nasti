@@ -12,6 +12,6 @@ pub use archive_media::{ArchiveMedia, ArchiveMediaError};
 pub use pipe::{MediaPipe, MediaSource, PlaybackSource};
 pub use vault::{Vault, VaultError};
 pub use youtube_media::{
-    youtube_id, youtube_id_from_vault_key, youtube_vault_key, YoutubeSearchHit,
+    media_tools, youtube_id, youtube_id_from_vault_key, youtube_vault_key, YoutubeSearchHit,
     YoutubePublicPlaylist, YoutubeSearchResults, PUBLIC_PLAYLIST_LIMIT,
 };

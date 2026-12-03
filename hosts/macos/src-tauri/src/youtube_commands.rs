@@ -1,3 +1,4 @@
+use crate::host_messages::HostError;
 use crate::models::{
     SearchResults, YoutubePlaylist, YoutubePlaylistSummary, YoutubePolicyPage, YoutubePrivacy,
     YoutubeReply, YoutubeRequest, YoutubeStatus,
@@ -525,7 +526,7 @@ pub(crate) async fn youtube_playlist_action(
     args: YoutubeRequest,
     service: State<'_, YoutubeService>,
     media: State<'_, crate::catalog_commands::MediaServices>,
-) -> Result<YoutubeReply, String> {
+) -> Result<YoutubeReply, HostError> {
     let youtube = service.0.as_ref().map_err(Clone::clone)?;
     if matches!(args, YoutubeRequest::Status) {
         let status = youtube.status();
@@ -553,7 +554,7 @@ pub(crate) async fn youtube_playlist_action(
         }
         return Ok(YoutubeReply::Status(status));
     }
-    youtube.run(args, &media.library).await
+    youtube.run(args, &media.library).await.map_err(HostError::from)
 }
 
 #[cfg(test)]

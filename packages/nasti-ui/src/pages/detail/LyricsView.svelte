@@ -7,6 +7,7 @@
   import { t } from "../../i18n";
   import { lyrics } from "../../state/lyrics.svelte";
   import { playback } from "../../state/playback.svelte";
+  import { settings } from "../../state/settings.svelte";
 
   let { track }: { track: TrackItem } = $props();
 
@@ -44,6 +45,11 @@
     scroller?.scrollTo({ top: 0 });
   });
 
+  // The host names sources in Chinese; the English interface gets English names.
+  const credit = (attribution: string) => t(attribution, attribution
+    .replace("翻译：网易云音乐", "translation: NetEase Cloud Music")
+    .replace("网易云音乐", "NetEase Cloud Music"));
+
   function pauseFollowing() {
     followPausedUntil = performance.now() + 4000;
   }
@@ -65,7 +71,12 @@
     </button>
   </div>
 {:else if result && result.lines.length === 0}
-  <p class="state">{result.instrumental ? t("纯音乐，无歌词", "Instrumental") : t("暂无同步歌词", "No lyrics for this track")}</p>
+  <div class="state">
+    <p>{result.instrumental ? t("纯音乐，无歌词", "Instrumental") : t("暂无同步歌词", "No lyrics for this track")}</p>
+    <button type="button" class="retry" onclick={() => lyrics.retry(track)}>
+      <Icon name="retry" size="14px" />{t("重新查找", "Search again")}
+    </button>
+  </div>
 {:else if result}
   <!-- Wheel / touch / keys only pause auto-follow; the region itself is not a control. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -79,18 +90,20 @@
           {#if result.synced && isPlaying && line.text}
             <button type="button" onclick={() => seek(index)} aria-current={index === current ? "true" : undefined}>
               <span class="text">{line.text}</span>
-              {#if line.translation}<span class="translation">{line.translation}</span>{/if}
+              {#if line.translation && settings.lyricTranslations}<span class="translation">{line.translation}</span>{/if}
             </button>
           {:else}
             <span class="text">{line.text}</span>
-            {#if line.translation}<span class="translation">{line.translation}</span>{/if}
+            {#if line.translation && settings.lyricTranslations}<span class="translation">{line.translation}</span>{/if}
           {/if}
         </li>
       {/each}
     </ol>
-    {#if result.attribution}
-      <p class="credit">{t(`歌词来源：${result.attribution}`, `Lyrics: ${result.attribution}`)}</p>
-    {/if}
+    <p class="credit">
+      {#if result.attribution}{t(`歌词来源：${credit(result.attribution)}`, `Lyrics: ${credit(result.attribution)}`)}<span aria-hidden="true"> · </span>{/if}
+      <button type="button" class="again" onclick={() => lyrics.retry(track)}
+        title={t("歌词不对或缺失时，重新向各来源查找", "If the lyrics are wrong or missing, ask the sources again")}>{t("重新查找", "Search again")}</button>
+    </p>
   </div>
 {/if}
 
@@ -132,4 +145,6 @@
   .plain li.gap { height: 10px; }
 
   .credit { margin: 40px 0 0; font-size: var(--text-xs); color: var(--ink-3); letter-spacing: .02em; }
+  .credit .again { display: inline; color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+  .credit .again:hover { color: var(--ink); }
 </style>

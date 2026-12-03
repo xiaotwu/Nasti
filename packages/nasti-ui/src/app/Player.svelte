@@ -10,6 +10,7 @@
   import { playback } from "../state/playback.svelte";
   import { openDetail, skip } from "./actions";
   import { ui } from "../state/ui.svelte";
+  import { tools } from "../state/tools.svelte";
   import { vault } from "../state/vault.svelte";
   import OutputPicker from "./OutputPicker.svelte";
 
@@ -55,6 +56,10 @@
   function act(action: () => void) { moreOpen = false; action(); }
 
   const track = $derived(playback.track);
+  // A failed play caused by missing YouTube tools says so (and re-checks, in case they were just installed).
+  const failed = $derived(playback.snapshot.status === "error");
+  $effect(() => { if (failed) void tools.check(); });
+  const needsTools = $derived(failed && (!tools.ready || (playback.snapshot.error ?? "").includes("yt-dlp")));
   const artist = $derived(track?.artists.map(a => a.name).join(", ") ?? "");
   const time = (ms: number) => {
     const s = Math.max(0, Math.round(ms / 1000));
@@ -101,7 +106,9 @@
       <button type="button" class="meta" onclick={() => openDetail()} title={t("打开播放详情", "Open now playing")}>
         <span class="title">{track.title}</span>
         {#if playback.snapshot.status === "error"}
-          <span class="artist error">{t("无法播放这首歌，点播放键重试", "Couldn’t play this track. Press play to retry.")}</span>
+          <span class="artist error">{needsTools
+            ? t("需要安装 yt-dlp，见设置 → 关于", "Needs yt-dlp — see Settings → About")
+            : t("无法播放这首歌，点播放键重试", "Couldn’t play this track. Press play to retry.")}</span>
         {:else}
           <span class="artist">{artist}</span>
         {/if}

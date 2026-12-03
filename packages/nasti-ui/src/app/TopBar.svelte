@@ -4,6 +4,7 @@
   import IconButton from "../components/IconButton.svelte";
   import { t } from "../i18n";
   import { ui, type DetailTab } from "../state/ui.svelte";
+  import { updates } from "../state/updates.svelte";
   import { back } from "./actions";
   import AccountMenu from "./AccountMenu.svelte";
   import Wordmark from "./Wordmark.svelte";
@@ -30,9 +31,12 @@
       <IconButton icon="overview" label={t("曲库总览", "Library overview")}
         tone={ui.route === "overview" ? "selected" : "default"} pressed={ui.route === "overview"}
         onclick={() => ui.go(ui.route === "overview" ? "home" : "overview")} />
-      <IconButton icon="settings" label={t("设置", "Settings")}
-        tone={ui.route === "settings" ? "selected" : "default"} pressed={ui.route === "settings"}
-        onclick={() => ui.go(ui.route === "settings" ? "home" : "settings")} />
+      <span class="badged">
+        <IconButton icon="settings" label={updates.badge ? t("设置（有可用更新）", "Settings (update available)") : t("设置", "Settings")}
+          tone={ui.route === "settings" ? "selected" : "default"} pressed={ui.route === "settings"}
+          onclick={() => ui.go(ui.route === "settings" ? "home" : "settings")} />
+        {#if updates.badge}<span class="dot" aria-hidden="true"></span>{/if}
+      </span>
     </Capsule>
   </div>
 
@@ -65,4 +69,10 @@
   .centre { justify-self: center; }
   .context { justify-self: end; }
   .divider { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+  /* Decision D16: a newer version waits in Settings → About (the same warm-gold dot as the account). */
+  .badged { position: relative; display: inline-grid; }
+  .dot {
+    position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--selected); box-shadow: 0 0 0 2px var(--bg-raised); pointer-events: none;
+  }
 </style>

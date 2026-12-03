@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { PlaylistColumn, ThemeVariant } from "../../../contracts/ipc-commands";
+import type { PlaylistColumn, ThemeVariant, TrackItem } from "../../../contracts/ipc-commands";
 import type {
   PlaylistOccurrence, SceneSelection, SceneViewMode, ArchiveSceneController,
 } from "../../../contracts/scene-bridge";
@@ -29,6 +29,12 @@ export interface ArchiveScene extends ArchiveSceneController {
   setSuperPerformance(enabled: boolean): void;
   /** Called when the hovered cassette changes (null when none). Mouse only, archive mode only. */
   setHoverListener(listener: ((hover: ArchiveHover | null) => void) | null): void;
+  /**
+   * A track that is not in the archive (e.g. from search) gets a cassette of its own for the
+   * detail page and the 360° viewer (decision D15). It rises from below the archive, which stays
+   * as it was; `null` sends it back down once the detail view closes.
+   */
+  setLooseTrack(track: TrackItem | null): void;
 }
 
 interface Gesture {
@@ -58,6 +64,8 @@ const homeDistance = 140;
 // How far behind the selected cassette the archive stays visible on home (decision D5: fill the
 // frame up to the top bar). The detail view keeps its own short fog.
 const homeFogDepth = 30;
+/** How far below its anchor a loose cassette starts and ends (see setLooseTrack). */
+const LOOSE_SINK = 4;
 const armedLift = .13;
 const openDragDistance = 28;
 const homeFaceExposure = SELECTION_LIFT + archiveHeight(origin(), origin(), 0, 0, 1)
@@ -111,6 +119,9 @@ class Scene implements ArchiveScene {
   private wrapPlaylists = true;
   private wrapTracks = true;
   private playing: PlaylistOccurrence | null = null;
+  /** A cassette for a track outside the archive (setLooseTrack), and whether it is on its way out. */
+  private loose: TrackItem | null = null;
+  private looseLeaving = false;
   private contextLost = false;
   private resized = true;
   private width = 1;
@@ -316,13 +327,33 @@ class Scene implements ArchiveScene {
     this.requestFrame();
   }
 
+  setLooseTrack(track: TrackItem | null) {
+    if (track) {
+      if (this.loose?.videoId === track.videoId && !this.looseLeaving) return;
+      this.loose = track;
+      this.looseLeaving = false;
+      this.refreshTrack();
+    } else if (this.loose) {
+      if (extracted(this.mode)) {
+        // Still in the detail view (another track takes its place): let go at once.
+        this.loose = null;
+        this.looseLeaving = false;
+        this.refreshTrack();
+      } else {
+        // Back to the archive: keep showing it while it sinks; the frame loop lets go at rest.
+        this.looseLeaving = true;
+      }
+    }
+    this.requestFrame();
+  }
+
   resetView() {
     this.resetOrbit();
     this.requestFrame();
   }
 
   setViewMode(mode: SceneViewMode) {
-    if (extracted(mode) && !trackAt(this.columns, this.selected)) return;
+    if (extracted(mode) && !this.loose && !trackAt(this.columns, this.selected)) return;
     this.changeMode(mode);
     this.publishSelection();
   }
@@ -387,10 +418,10 @@ class Scene implements ArchiveScene {
   }
 
   private refreshTrack() {
-    const selected = trackAt(this.columns, this.selected);
+    const track = this.loose ?? trackAt(this.columns, this.selected)?.track;
     const surface = this.mode === "disassembly-360" ? this.labels.inspection : this.mode === "detail-extracted" ? this.labels.detail : this.labels.archive;
-    this.renderer?.domElement.setAttribute("aria-label", selected ? surface + " · " + selected.track.title : surface);
-    if (selected && extracted(this.mode)) this.study?.setTrack(selected.track);
+    this.renderer?.domElement.setAttribute("aria-label", track ? surface + " · " + track.title : surface);
+    if (track && (extracted(this.mode) || this.loose)) this.study?.setTrack(track);
   }
 
   private publishSelection(activate = false) {
@@ -498,12 +529,18 @@ class Scene implements ArchiveScene {
     if (!aligning) this.advancePan(dt);
     this.extraction = advanceExtraction(this.extraction, showDetail, this.detailYaw, frameTime, this.reduced);
     this.viewer = Number(this.mode === "disassembly-360");
-    const hasTrack = trackAt(this.columns, this.selected) !== null;
     const resting = isArchiveResting(this.extraction);
+    if (this.looseLeaving && resting) {
+      this.loose = null;
+      this.looseLeaving = false;
+      this.refreshTrack();
+    }
+    const inArchive = trackAt(this.columns, this.selected) !== null;
+    const hasTrack = inArchive || this.loose !== null;
     const showStudy = hasTrack && (showDetail || !resting);
     const homeWeight = 1 - this.detail;
     const reveal = this.reduced ? 0 : 2.6 * (1 - THREE.MathUtils.smoothstep(this.elapsed - this.enteredAt, 0, 0.78));
-    const animateIdle = hasTrack && this.quality.idleMotion && this.mode === "archive-array";
+    const animateIdle = inArchive && this.quality.idleMotion && this.mode === "archive-array";
     const idleTarget = Number(animateIdle && resting && !this.pointer && !this.armed && this.elapsed - this.lastInteract > 2.5);
     this.idleAmount = this.reduced || !this.quality.idleMotion
       ? 0 : this.approach(this.idleAmount, idleTarget, idleTarget ? .8 : 4, dt);
@@ -514,7 +551,9 @@ class Scene implements ArchiveScene {
     const armTarget = this.armed ? armedLift : 0;
     this.armLift = this.approach(this.armLift, armTarget, 17, frameTime);
     const position = this.study.root.position;
-    position.set(x, baseY + this.extraction.lift - lowered - reveal,
+    // A loose cassette has no slot: it rises from below the archive instead of out of a cell.
+    const sink = this.loose ? LOOSE_SINK * homeWeight : 0;
+    position.set(x, baseY + this.extraction.lift - lowered - reveal - sink,
       (this.selected.row - this.pan.row) * archiveRowSpacing(homeWeight));
     position.multiplyScalar(1 - this.viewer);
     this.study.root.scale.setScalar(this.viewer ? 1 : scale);
@@ -524,7 +563,7 @@ class Scene implements ArchiveScene {
 
     if (this.archive.root.visible) {
       this.archive.update(this.camera, { columns: this.columns, libraryLoaded: this.libraryLoaded, pan: this.pan, selected: this.selected,
-        hover: this.hovered, studyCardVisible: showStudy, armLift: this.armLift, time, idle,
+        hover: this.hovered, studyCardVisible: showStudy && !this.loose, armLift: this.armLift, time, idle,
         wrapPlaylists: this.wrapPlaylists, wrapTracks: this.wrapTracks, playing: this.playing,
         dt: this.reduced || !this.quality.idleMotion ? 1 : dt, reveal, homeWeight });
       this.readHover();

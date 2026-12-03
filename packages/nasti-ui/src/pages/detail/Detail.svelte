@@ -51,9 +51,9 @@
         src={theme.resolved === "dark" ? "/foundry-art/desktop/silhouette-dark.webp" : "/foundry-art/desktop/silhouette-light.webp"} />
     {/if}
 
-    <!-- A track outside the library has no cassette in the archive; show its cover instead,
-         over a quiet backdrop (the archive would otherwise show through, labels and all). -->
-    {#if !home}
+    <!-- Without the 3D scene (no WebGL), a track outside the library shows its cover instead, over a
+         quiet backdrop. With it, every track has a cassette (decision D15). -->
+    {#if !home && !activeScene()}
       <div class="backdrop" aria-hidden="true"></div>
       <div class="sleeve">
         <Cover src={track.thumbnailSquareUrl} size="min(34vw, 46vh)" radius="14px" />
@@ -73,8 +73,8 @@
     <!-- Design §15: add the detail track to one of your playlists. -->
     <AddToPlaylist {track} />
 
-    <!-- Design §12: the cassette side leads into the 360° viewer (only a library track has one). -->
-    {#if home && activeScene()}
+    <!-- Design §12: the cassette side leads into the 360° viewer. -->
+    {#if activeScene()}
       <div class="inspect">
         <IconButton icon="explode" label={t("360° 档案拆解", "360° cassette inspection")} size="36px"
           onclick={() => ui.openViewer()} />

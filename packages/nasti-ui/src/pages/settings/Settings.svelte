@@ -17,6 +17,9 @@
   import pkg from "../../../package.json";
   import ShortcutRow from "./ShortcutRow.svelte";
   import { mib, vault } from "../../state/vault.svelte";
+  import { tools } from "../../state/tools.svelte";
+  import { updates } from "../../state/updates.svelte";
+  import { backend } from "../../state/backend";
 
   const sections = [
     { id: "appearance", label: t("外观", "Appearance") },
@@ -45,7 +48,14 @@
   let scroller = $state<HTMLElement>();
   let active = $state<SectionId>(remembered.section);
 
+  // The installed app's version; the interface package's until the host answers.
+  let version = $state(pkg.version);
+  // Decision D16: looking at About is seeing the update; its dot goes away.
+  $effect(() => { if (active === "about") updates.markSeen(); });
+
   onMount(() => {
+    void backend().app.version().then(value => (version = value)).catch(() => {});
+    void tools.check();
     if (scroller) scroller.scrollTop = remembered.scrollTop;
     return () => { if (scroller) remembered.scrollTop = scroller.scrollTop; };
   });
@@ -116,7 +126,7 @@
     <h1>{t("设置", "Settings")}</h1>
     {#each sections as section (section.id)}
       <button type="button" class:on={active === section.id} aria-current={active === section.id ? "true" : undefined}
-        onclick={() => go(section.id)}>{section.label}</button>
+        onclick={() => go(section.id)}>{section.label}{#if section.id === "about" && updates.badge}<span class="dot" aria-label={t("有可用更新", "Update available")}></span>{/if}</button>
     {/each}
   </nav>
 
@@ -149,6 +159,10 @@
       <div><strong>{t("当前曲目播完后", "When a track ends")}</strong><p>{t("单曲循环时始终重播当前曲", "Repeat-one always plays it again")}</p></div>
       <Segmented label={t("当前曲目播完后", "When a track ends")} value={settings.afterEnd} onchange={value => settings.setAfterEnd(value)}
         options={[{ id: "next", label: t("继续下一首", "Play next") }, { id: "stop", label: t("停在当前曲", "Stop") }]} />
+    </div>
+    <div class="row">
+      <div><strong>{t("显示歌词翻译", "Show lyric translations")}</strong><p>{t("有翻译时显示在每句歌词下方（来自网易云音乐）", "When available, under each lyric line (from NetEase Cloud Music)")}</p></div>
+      <Switch checked={settings.lyricTranslations} label={t("显示歌词翻译", "Show lyric translations")} onchange={on => settings.setLyricTranslations(on)} />
     </div>
 
     <h2 id="settings-interaction">{t("交互", "Interaction")}</h2>
@@ -219,7 +233,24 @@
     </div>
 
     <h2 id="settings-about">{t("关于", "About")}</h2>
-    <div class="row"><div><strong>Nasti</strong><p>{t("莱茵生命声学工程终端", "Rhine Lab acoustic terminal")}</p></div><span class="value">{pkg.version}</span></div>
+    <div class="row"><div><strong>Nasti</strong><p>{t("莱茵生命声学工程终端", "Rhine Lab acoustic terminal")}</p></div><span class="value">{version}</span></div>
+    <div class="row">
+      <div><strong>{t("软件更新", "Software update")}</strong>
+        <p aria-live="polite">{updates.message ?? t("从 GitHub Releases 获取已签名的新版本。", "Gets newer signed releases from GitHub Releases.")}</p></div>
+      <div class="buttons">
+        <button type="button" class="outline" disabled={updates.busy} onclick={() => updates.check()}>{t("检查更新", "Check for updates")}</button>
+        {#if updates.available}
+          <button type="button" class="outline primary" disabled={updates.busy} onclick={() => updates.install()}>{t("更新并重启", "Update and restart")}</button>
+        {/if}
+      </div>
+    </div>
+    <div class="row">
+      <div><strong>{t("YouTube 组件", "YouTube tools")}</strong>
+        <p>{tools.ready
+          ? t("yt-dlp 与 deno 已就绪，用于解析和播放 YouTube。", "yt-dlp and deno are ready for YouTube playback.")
+          : t(`未找到 ${tools.missing}。在「终端」运行 brew install yt-dlp deno，装好后回到这里。`, `${tools.missing} not found. Run brew install yt-dlp deno in Terminal, then come back here.`)}</p></div>
+      <span class="value" class:missing={!tools.ready}>{tools.ready ? t("就绪", "Ready") : t("未安装", "Not installed")}</span>
+    </div>
     <div class="row"><div><strong>{t("开源许可", "License")}</strong></div><span class="value">GPL-3.0-or-later</span></div>
     <div class="row last">
       <div><strong>{t("素材与致谢", "Credits")}</strong>
@@ -243,6 +274,7 @@
   }
   nav button:hover { background: var(--hover); }
   nav button.on { background: var(--selected-soft); font-weight: 600; }
+  nav .dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--selected); vertical-align: middle; }
   nav button.on::before { content: ""; position: absolute; left: 6px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--selected); }
   nav button:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus); }
 
@@ -262,6 +294,7 @@
   .row p { margin: 4px 0 0; color: var(--ink-3); font-size: var(--text-sm); max-width: 520px; }
   .row.head p { margin: 0; }
   .value { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .value.missing { color: var(--danger); }
 
   .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 120px)); gap: clamp(8px, 1.2vw, var(--space-4)); max-width: 100%; }
   .theme { display: grid; justify-items: center; gap: 8px; border: 0; background: none; cursor: pointer; color: var(--ink-2); font-size: var(--text-md); }
@@ -285,6 +318,9 @@
   }
   .outline:hover:not(:disabled) { background: var(--hover); }
   .outline:disabled { opacity: .5; cursor: default; }
+  .outline.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+  .outline.primary:hover:not(:disabled) { background: var(--primary); filter: brightness(1.06); }
+  .buttons { display: flex; gap: var(--space-2); }
 
   .shortcuts { display: grid; }
   .volume { display: flex; align-items: center; gap: var(--space-3); width: min(320px, 45%); }

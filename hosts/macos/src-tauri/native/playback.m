@@ -113,6 +113,8 @@ static void *itemStatusContext = &itemStatusContext;
     NastiPlaybackSource _source;
     uint64_t _requestedPosition;
     uint64_t _seekRevision;
+    /// Attempts left to finish the current seek when AVPlayer reports it interrupted (#9).
+    NSUInteger _seekRetries;
     BOOL _videoMode;
     BOOL _wantsPlaying;
     BOOL _transportUsed;
@@ -359,6 +361,11 @@ static void *itemStatusContext = &itemStatusContext;
 }
 
 - (void)seekMilliseconds:(uint64_t)position {
+    _seekRetries = 3;
+    [self startSeekTo:position];
+}
+
+- (void)startSeekTo:(uint64_t)position {
     if (!_identifier || _playbackError) {
         return;
     }
@@ -379,13 +386,20 @@ static void *itemStatusContext = &itemStatusContext;
     __weak NastiPlayerController *weakSelf = self;
     [_player seekToTime:target toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero
        completionHandler:^(BOOL finished) {
-        (void)finished;
         dispatch_async(dispatch_get_main_queue(), ^{
             NastiPlayerController *player = weakSelf;
-            if (player && player->_seekRevision == revision) {
-                player->_positionPending = NO;
-                [player applyPlaybackIntent];
+            if (!player || player->_seekRevision != revision) {
+                return; // A newer seek or another item took over.
             }
+            // Interrupted without a newer seek (e.g. a rate change on a switch candidate): the
+            // position is not where it was asked to be yet, so try again before calling it ready.
+            if (!finished && player->_seekRetries > 0 && player->_itemReady && !player->_playbackError) {
+                player->_seekRetries -= 1;
+                [player startSeekTo:player->_requestedPosition];
+                return;
+            }
+            player->_positionPending = NO;
+            [player applyPlaybackIntent];
         });
     }];
 }

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import type { YoutubeReply, YoutubeRequest } from "../../../../contracts/ipc-commands";
 import type { Backend } from "./backend";
@@ -18,6 +19,11 @@ export function desktopBackend(): Backend {
   void invoke("ui_set_language", { language: language === "en" ? "en" : "zh-CN" }).catch(() => {});
   return {
     kind: "desktop",
+    app: {
+      version: () => getVersion(),
+      checkUpdate: () => command("app_update_check"),
+      installUpdate: version => command("app_update_install", { version }),
+    },
     account: {
       async status() {
         const reply = await youtube({ action: "status" });
@@ -75,6 +81,7 @@ export function desktopBackend(): Backend {
       });
     },
     playback: {
+      tools: () => command("media_tools_status"),
       load: ({ videoId, title, artist, positionMs, autoplay = true }) =>
         command("playback_load", { videoId, mode: "audio", title, artist, positionMs, autoplay }),
       state: () => command("playback_get_state"),

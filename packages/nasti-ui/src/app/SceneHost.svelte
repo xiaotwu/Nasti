@@ -74,18 +74,29 @@
   $effect(() => { scene?.setQualityPreset(settings.quality); });
   $effect(() => { scene?.setSuperPerformance(settings.powerSaving); });
   // Detail: extract the cassette of the detail track. A track that is not in the library (e.g. from
-  // search) has no cassette; the archive stays put and the detail page shows its cover instead.
+  // search) gets a cassette of its own (decision D15); the archive stays as it was.
   $effect(() => {
     if (!scene) return;
     const viewing = ui.route === "viewer";
-    const place = ui.route === "detail" || viewing ? locate(ui.detailTrack) : null;
+    const open = ui.route === "detail" || viewing;
+    const track = open ? ui.detailTrack : null;
+    const place = locate(track);
     const columnIndex = place ? library.columns[place.column].columnIndex : -1;
+    const loose = track && !place ? $state.snapshot(track) : null;
     tell(s => {
       if (place) {
+        s.setLooseTrack(null);
         s.focusTrack(columnIndex, place.index, true);
-        // Design §12: the viewer opens on the same cassette, centred and assembled.
-        if (viewing) s.setViewMode("disassembly-360");
-      } else s.setViewMode("archive-array");
+      } else if (loose) {
+        s.setLooseTrack(loose);
+        s.setViewMode("detail-extracted");
+      } else {
+        // Back to the archive first, so a loose cassette sinks away rather than vanishing.
+        s.setViewMode("archive-array");
+        s.setLooseTrack(null);
+      }
+      // Design §12: the viewer opens on the same cassette, centred and assembled.
+      if (viewing && (place || loose)) s.setViewMode("disassembly-360");
     });
   });
   $effect(() => { const open = ui.route === "viewer" && ui.viewerExploded; tell(s => s.setDisassembled(open)); });

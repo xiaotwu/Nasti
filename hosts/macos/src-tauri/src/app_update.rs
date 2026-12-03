@@ -1,3 +1,4 @@
+use crate::host_messages::HostError;
 use crate::models::{AppUpdateInstallArgs, AppUpdateStatus};
 
 #[cfg(target_os = "macos")]
@@ -23,7 +24,7 @@ const UPDATE_NEEDS_RESTART: &str = "更新已安装，请重新打开 Nasti";
 pub(crate) async fn app_update_check(
     app: AppHandle,
     updater: State<'_, AppUpdater>,
-) -> Result<AppUpdateStatus, String> {
+) -> Result<AppUpdateStatus, HostError> {
     let operation = updater
         .installed
         .try_lock()
@@ -50,7 +51,7 @@ pub(crate) async fn app_update_install(
     updater: State<'_, AppUpdater>,
     storage: State<'_, RuntimeStorage>,
     args: AppUpdateInstallArgs,
-) -> Result<(), String> {
+) -> Result<(), HostError> {
     let mut operation = updater
         .installed
         .clone()
@@ -79,6 +80,7 @@ pub(crate) async fn app_update_install(
     })
     .await
     .map_err(|_| "无法完成 Nasti 更新安装".to_owned())?
+    .map_err(HostError::from)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -86,13 +88,13 @@ const UPDATES_UNAVAILABLE: &str = "应用内更新当前仅支持 Apple Silicon 
 
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
-pub(crate) async fn app_update_check() -> Result<AppUpdateStatus, String> {
+pub(crate) async fn app_update_check() -> Result<AppUpdateStatus, HostError> {
     Err(UPDATES_UNAVAILABLE.into())
 }
 
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
-pub(crate) async fn app_update_install(args: AppUpdateInstallArgs) -> Result<(), String> {
+pub(crate) async fn app_update_install(args: AppUpdateInstallArgs) -> Result<(), HostError> {
     let _ = args;
     Err(UPDATES_UNAVAILABLE.into())
 }

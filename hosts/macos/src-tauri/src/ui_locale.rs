@@ -1,3 +1,4 @@
+use crate::host_messages::HostError;
 use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -20,6 +21,12 @@ impl Language {
         }
     }
 
+    /// Tests only: pretend the interface switched language.
+    #[cfg(test)]
+    pub(crate) fn set_current_for_test(language: Self) {
+        ENGLISH.store(matches!(language, Self::English), Ordering::Relaxed);
+    }
+
     pub(crate) fn choose<'a>(self, chinese: &'a str, english: &'a str) -> &'a str {
         match self {
             Self::Chinese => chinese,
@@ -32,7 +39,7 @@ impl Language {
 pub(crate) async fn ui_set_language(
     window: tauri::WebviewWindow,
     language: Language,
-) -> Result<(), String> {
+) -> Result<(), HostError> {
     ENGLISH.store(matches!(language, Language::English), Ordering::Relaxed);
     window
         .set_title(language.choose("娜斯提 · Nasti", "Nasti"))
