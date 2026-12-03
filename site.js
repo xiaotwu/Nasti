@@ -39,12 +39,12 @@ const trigger = document.querySelector("[data-search-trigger]");
 if (trigger && typeof HTMLDialogElement !== "undefined") {
   const pages = [
     [word("Overview", "首页"), "./", "home nasti music player mac 娜斯提 音乐 播放器"],
-    [word("Preview", "界面预览"), "./#preview", "screenshots archive detail 截图 档案 详情"],
+    [word("Preview", "界面预览"), "./#preview", "screenshots archive detail lyrics viewer 截图 档案 详情 歌词 查看器"],
     [word("Features", "功能"), "./#features", "archive lyrics lrclib netease 360 viewer vault offline mv video 档案 歌词 网易云 查看器 离线 视频"],
     [word("Get Nasti", "下载 Nasti"), "./#get", "download dmg install apple silicon 下载 安装"],
     [word("Acknowledgements and license", "致谢与许可"), "./#credits", "license gpl hypergryph arknights rhinelabui credits 许可 鹰角 明日方舟 致谢"],
     [word("Install Nasti", "安装 Nasti"), "./guide.html#install-nasti", "get started mac installation dmg download 下载 苹果"],
-    [word("Build your library", "建立曲库"), "./guide.html#build-your-library", "search subscribe playlists 搜索 订阅 歌单"],
+    [word("Build your library", "建立曲库"), "./guide.html#build-your-library", "search subscribe playlists unlisted album 搜索 订阅 歌单 不公开 专辑"],
     [word("Google and YouTube", "Google 与 YouTube"), "./guide.html#youtube-music", "google sign in account sync 登录 账号 同步"],
     [word("Listening", "播放"), "./guide.html#listening", "lyrics mv video vault viewer 歌词 视频 离线 查看器"],
     [word("Updates and support", "更新与支持"), "./guide.html#updates-and-support", "github releases help issues 发行 帮助"],

@@ -234,7 +234,7 @@ button.icon-button { border: 0; background: none; }
 /* Screenshots: a window frame per shot; each shot has a light and a dark image. */
 .shots { display: grid; gap: clamp(28px, 4vw, 48px); }
 .shot { margin: 0; }
-.shot-frame { position: relative; overflow: hidden; border-radius: var(--radius-lg); aspect-ratio: 1440 / 900; background: var(--bg-raised); }
+.shot-frame { position: relative; overflow: hidden; border-radius: var(--radius-lg); aspect-ratio: 1382 / 864; background: var(--bg-raised); }
 .shot-frame img, .shot-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .shot-frame .on-dark { display: var(--show-dark); }
 .shot-frame .on-light { display: var(--show-light); }
