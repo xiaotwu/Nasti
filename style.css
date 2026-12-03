@@ -27,7 +27,7 @@
   --primary-ink: #f4f0e9;
   --track: rgb(35 36 32 / .16);
   --focus: rgb(35 36 32 / .55);
-  --logo-blend: darken;
+  --atlas-y: 0%;
   --show-light: block;
   --show-dark: none;
 
@@ -69,7 +69,7 @@
     --primary-ink: #222120;
     --track: rgb(239 235 229 / .18);
     --focus: rgb(239 235 229 / .6);
-    --logo-blend: lighten;
+    --atlas-y: 100%;
     --show-light: none;
     --show-dark: block;
   }
@@ -96,7 +96,7 @@
   --primary-ink: #222120;
   --track: rgb(239 235 229 / .18);
   --focus: rgb(239 235 229 / .6);
-  --logo-blend: lighten;
+  --atlas-y: 100%;
   --show-light: none;
   --show-dark: block;
 }
@@ -183,31 +183,40 @@ button.icon-button { border: 0; background: none; }
 .button.secondary:hover { color: var(--ink); background: var(--glass-strong); }
 
 /* Hero: the character lockup over a receding archive array. */
-.hero { position: relative; padding-block: clamp(8px, 3vw, 28px) clamp(48px, 8vw, 96px); text-align: center; }
-.archive-floor {
-  position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
-  perspective: 700px; perspective-origin: 50% 40%;
-  mask-image: linear-gradient(transparent 38%, #000 70%, #000 86%, transparent);
+.hero {
+  position: relative; isolation: isolate; overflow: clip; text-align: center;
+  min-height: max(640px, calc(100svh - var(--header)));
+  padding-top: clamp(48px, 11svh, 128px);
 }
-.archive-floor::before {
-  content: ""; position: absolute; left: 50%; top: 58%; width: 300%; height: 120%;
-  transform: translateX(-50%) rotateX(72deg); transform-origin: 50% 0;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 10px, var(--line) 10px 11px, transparent 11px 86px, var(--line) 86px 87px, transparent 87px 96px),
-    repeating-linear-gradient(180deg, transparent 0 22px, color-mix(in srgb, var(--ink) 7%, transparent) 22px 23px, transparent 23px 28px);
+.hero-grid {
+  position: absolute; z-index: -2; inset: 0;
+  background-image: radial-gradient(ellipse at center, transparent 32%, var(--bg) 88%), repeating-linear-gradient(135deg, transparent 0 40px, color-mix(in srgb, var(--ink) 5%, transparent) 40px 41px, transparent 41px 97px);
+  mask-image: linear-gradient(transparent, #000 16%, #000 83%, transparent);
 }
-.hero-logo { display: block; margin: 0 auto; width: min(640px, 100%); aspect-ratio: 887 / 600; }
-.hero-logo img {
-  display: block; width: 100%; height: auto; mix-blend-mode: var(--logo-blend);
-  /* Feather the artwork's flat background into the page on every edge. */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 9%, #000 86%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 9%, #000 86%, transparent);
-  mask-composite: intersect;
+/* The prism and Nasti's hand from the app's opening animation (light half on top, dark half below). */
+.boot-figure {
+  position: absolute; z-index: -1; pointer-events: none; isolation: isolate;
+  left: 50%; bottom: clamp(-180px, -12vw, -68px);
+  transform: translateX(-60.914%);
+  width: clamp(680px, 101vw, 1300px);
+  aspect-ratio: 1182 / 665;
+  filter: drop-shadow(0 22px 29px color-mix(in srgb, var(--ink) 16%, transparent));
 }
-.hero-logo .on-dark { display: var(--show-dark); }
-.hero-logo .on-light { display: var(--show-light); }
-.hero h1 { font-size: clamp(2.3rem, 5.4vw, 3.6rem); font-weight: 600; margin: clamp(-24px, -2vw, -8px) 0 6px; letter-spacing: -.03em; }
+.prism-pane, .prism-hand {
+  position: absolute; inset: 0;
+  background: url("./assets/boot-prism.webp") left var(--atlas-y) / 100% 200% no-repeat;
+}
+.prism-pane { clip-path: polygon(60.914% .827%, 88.579% 50%, 60.914% 99.173%, 33.249% 50%); }
+.prism-hand {
+  clip-path: polygon(
+    19.29% 26.02%, 20.64% 24.96%, 23.10% 24.81%, 27.07% 25.56%, 26.31% 23.76%, 26.48% 22.26%,
+    27.16% 21.95%, 29.19% 23.76%, 30.63% 25.11%, 31.64% 25.71%, 32.49% 26.77%, 32.49% 29.32%,
+    32.99% 30.83%, 33.93% 33.53%, 34.94% 34.89%, 35.62% 36.69%, 39.51% 41.50%, 41.79% 44.96%,
+    42.55% 56.69%, 40.52% 56.09%, 37.74% 50.53%, 35.68% 46.62%, 33.57% 42.41%, 32.32% 40.45%,
+    30.71% 38.80%, 29.36% 37.44%, 27.33% 36.24%, 25.38% 35.79%, 24.28% 33.83%, 24.20% 31.43%,
+    23.10% 30.08%, 22.93% 28.87%, 22.08% 27.82%, 20.05% 27.22%);
+}
+.hero h1 { font-size: clamp(2.6rem, 5.4vw, 4.2rem); font-weight: 600; margin: 0 0 8px; letter-spacing: -.04em; }
 .hero .brand { margin: 0; font-size: clamp(1rem, 2vw, 1.2rem); font-weight: 560; color: var(--ink); letter-spacing: .01em; }
 .hero .brand span { display: block; font-weight: 400; font-size: .86em; color: var(--ink-2); margin-top: 2px; }
 .hero .lede { margin: 18px auto 26px; max-width: 46ch; font-size: clamp(1.02rem, 1.8vw, 1.16rem); color: var(--ink-2); }
@@ -352,6 +361,10 @@ button.icon-button { border: 0; background: none; }
 .search-dialog p:empty { display: none; }
 .search-dialog p { color: var(--ink-3); font-size: 14px; }
 
+@media (max-height: 780px) and (min-width: 790px) {
+  .boot-figure { width: min(850px, 96vw); bottom: -98px; }
+  .hero { padding-top: clamp(40px, 8svh, 90px); }
+}
 @media (max-width: 1020px) {
   .features, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .credits { grid-template-columns: 1fr; }
@@ -385,6 +398,8 @@ button.icon-button { border: 0; background: none; }
   .license { grid-template-columns: 1fr; }
   .license p + p { grid-column: 1; }
   .hero .button { flex: 1 1 auto; }
+  .hero { min-height: max(620px, calc(100svh - var(--header))); padding-top: 40px; }
+  .boot-figure { width: clamp(680px, 121vw, 870px); bottom: -58px; }
 }
 @media (max-width: 360px) {
   .wordmark .portrait { display: none; }
