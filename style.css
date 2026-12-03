@@ -405,3 +405,9 @@ button.icon-button { border: 0; background: none; }
   .wordmark .portrait { display: none; }
   .capsule a, .capsule button { padding: 0 9px; }
 }
+
+/* Download buttons: "Download for" + the platform's official mark. */
+.button.download { gap: 6px; }
+.button.download > svg:first-child { margin-right: 2px; }
+.button .platform { display: inline-grid; place-items: center; }
+.button .platform svg { width: 16px; height: 16px; margin-top: -2px; }
