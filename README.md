@@ -32,8 +32,8 @@
 <h2>Preview / 界面预览</h2>
 
 <p>
-  <em>Desktop preview · macOS in development</em><br>
-  <span lang="zh-CN">桌面版预览 · macOS 开发中</span>
+  <em>Nasti 0.2 for macOS · Apple Silicon</em><br>
+  <span lang="zh-CN">Nasti 0.2 · macOS · Apple Silicon</span>
 </p>
 
 <p>
@@ -49,8 +49,8 @@
 </p>
 
 <p>
-  The home preview shows the <em lang="zh-CN">直到大地變成一顆酸橙 (Original Soundtrack)</em> in its original order, with the title track selected.<br>
-  <span lang="zh-CN">首页按《直到大地变成一颗酸橙》原声专辑的曲序展示歌单，选中同名曲。</span><br>
+  The previews use <em lang="zh-CN">直到大地變成一顆酸橙 (Original Soundtrack)</em>, subscribed from YouTube Music in its original order, with the title track selected.<br>
+  <span lang="zh-CN">预览订阅了 YouTube Music 上的《直到大地变成一颗酸橙》原声专辑，按原曲序展示，选中同名曲。</span><br>
   <a href="https://music.youtube.com/playlist?list=OLAK5uy_muPAf3cDjEGtAf8Dxo370mJzvnzbocDjk">Soundtrack playlist / 原声歌单</a>
   ·
   <a href="https://music.youtube.com/watch?v=NscanMhMPgE">Title track / 同名曲</a>
@@ -58,19 +58,38 @@
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/playback-and-playlist-dark.jpg">
-    <img src="docs/media/readme/playback-and-playlist-light.jpg" width="836" alt="Playback detail showing the original soundtrack cover and its highlighted second track, 直到大地變成一顆酸橙">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/playlist-dark.jpg">
+    <img src="docs/media/readme/playlist-light.jpg" width="836" alt="Playback detail showing the soundtrack's archive and its track list, with the title track playing">
   </picture>
 </p>
 
 <p>
-  The playback detail shows the official soundtrack cover and highlights the title track, second in the original playlist.<br>
-  <span lang="zh-CN">播放详情展示原声专辑官方封面，并高亮原歌单第 2 首同名曲《直到大地变成一颗酸橙》。</span>
+  The playback detail shows the official soundtrack cover on its archive and highlights the title track, second in the playlist.<br>
+  <span lang="zh-CN">播放详情把原声专辑的官方封面装进档案，并高亮歌单第 2 首同名曲。</span>
 </p>
 
 <p>
-  Save licensed tracks to Vault and keep listening offline.<br>
-  <span lang="zh-CN">把授权曲目收进 Vault，离线时也能继续听。</span>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/lyrics-dark.jpg">
+    <img src="docs/media/readme/lyrics-light.jpg" width="836" alt="Synced lyrics of the title track, the current line highlighted">
+  </picture>
+</p>
+
+<p>
+  Synced lyrics follow the song line by line, from LRCLIB, YouTube Music or NetEase Cloud Music.<br>
+  <span lang="zh-CN">歌词逐句跟随播放，来自 LRCLIB、YouTube Music 或网易云音乐。</span>
+</p>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/viewer-dark.jpg">
+    <img src="docs/media/readme/viewer-light.jpg" width="836" alt="The 360-degree viewer with the archive taken apart into its layers">
+  </picture>
+</p>
+
+<p>
+  Take the archive apart in the 360° viewer. Save licensed tracks to Vault and keep listening offline.<br>
+  <span lang="zh-CN">在 360° 查看器里拆开档案。把授权曲目收进 Vault，离线时也能继续听。</span>
 </p>
 
 <h2>Assets &amp; Acknowledgements / 素材与致谢</h2>
@@ -113,12 +132,12 @@
 
 ## Get Nasti / 下载与构建
 
-Download the Apple Silicon DMG from GitHub Releases and drag Nasti to Applications. The archive starts empty. The top bar opens search, the playlist overview, settings, and your Google account. Connect through your system browser to sync the playlists you own, edit them in the overview, or subscribe to public playlists.
+Download the Apple Silicon DMG from GitHub Releases and drag Nasti to Applications (macOS 12 or later). The archive starts empty. The top bar opens search, the playlist overview and settings; the account button in the corner connects your Google account through your system browser. Nasti then syncs the playlists you own, which you can edit in the overview. Paste a public playlist or YouTube Music album link into search to subscribe to it.
 
-从 GitHub Releases 下载 Apple Silicon 的 DMG，将 Nasti 拖入「应用程序」。首次打开为空曲库。右上角可搜索、进入曲库总览、打开设置或连接 Google 账号。连接后自动同步自有歌单，可在总览内编辑，也可订阅公开歌单。
+从 GitHub Releases 下载 Apple Silicon 的 DMG，将 Nasti 拖入「应用程序」（需 macOS 12 及以上）。首次打开为空曲库。顶栏可搜索、进入曲库总览和打开设置；右上角的账号按钮会在系统浏览器中连接 Google 账号。连接后自动同步自有歌单，可在总览内编辑；把公开歌单或 YouTube Music 专辑链接粘贴到搜索框，即可订阅。
 
 [GitHub Releases](https://github.com/xiaotwu/Nasti/releases) · [Nasti 官网](https://xiaotwu.github.io/Nasti/) · [隐私政策](https://xiaotwu.github.io/Nasti/privacy.html) · [使用条款](https://xiaotwu.github.io/Nasti/terms.html)
 
-Build with Node, pnpm 11, Rust and Xcode. Run `pnpm install --frozen-lockfile` and then `pnpm --dir hosts/load-bearing-crew exec tauri build --bundles app`. See the [release fidelity specification](docs/RELEASE_FIDELITY_SPEC.md) and [third-party notices](NOTICE.md).
+Build with Node, pnpm 11, Rust and Xcode. Run `pnpm install --frozen-lockfile` and then `pnpm --dir hosts/macos exec tauri build --bundles app`. See the [release fidelity specification](docs/RELEASE_FIDELITY_SPEC.md) and [third-party notices](NOTICE.md).
 
 Desktop updates and cache paths are documented in [native storage and releases](docs/NATIVE_STORAGE.md). 应用内更新和缓存目录见[桌面版更新与存储](docs/NATIVE_STORAGE.md)。

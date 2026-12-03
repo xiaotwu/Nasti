@@ -1,0 +1,252 @@
+// Playback state and the play queue. The host plays one item; the queue, shuffle, repeat and
+// "what comes next" live here so the player, archive, search, shortcuts and Control Center
+// (via `playback-remote`) all follow the same rules.
+import { idlePlayback, type PlaybackSnapshot, type TrackItem } from "../ipc/backend";
+import { backend } from "./backend";
+import { settings } from "./settings.svelte";
+import { ui } from "./ui.svelte";
+
+/** One occurrence of a track (the same song twice in a playlist counts twice). */
+const occurrence = (track: TrackItem) => track.entryId ?? track.videoId;
+
+const activePollMs = 250;   // while playing: smooth progress
+const idlePollMs = 1000;    // paused: still notice Control Center / media keys
+const restartThresholdMs = 3000;
+const maxSkippedFailures = 3;
+
+export type RepeatMode = "off" | "all" | "one";
+
+const stored = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
+  const value = localStorage.getItem(key);
+  return (allowed as readonly string[]).includes(value ?? "") ? value as T : fallback;
+};
+
+function shuffled(length: number, first: number): number[] {
+  const rest = [...Array(length).keys()].filter(index => index !== first);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return first >= 0 ? [first, ...rest] : rest;
+}
+
+class Playback {
+  snapshot = $state<PlaybackSnapshot>({ ...idlePlayback });
+  track = $state<TrackItem | null>(null);
+  shuffle = $state(stored("nasti.shuffle", ["on", "off"], "off") === "on");
+  repeat = $state<RepeatMode>(stored("nasti.repeat", ["off", "all", "one"], "off"));
+  /** What previous / next step through: the playlist or result list the track was played from. */
+  queue = $state<TrackItem[]>([]);
+  /** Positions in `queue`, in play order (identity unless shuffled). */
+  private order: number[] = [];
+  private cursor = -1;
+
+  playing = $derived(this.snapshot.status === "playing" || this.snapshot.status === "loading");
+  progress = $derived(this.snapshot.durationMs > 0 ? this.snapshot.positionMs / this.snapshot.durationMs : 0);
+  canSkip = $derived(this.queue.length > 1 || (this.queue.length === 1 && this.repeat !== "off"));
+
+  private audible = 1;
+  private timer: number | null = null;
+  private timerMs = 0;
+  private advancing = false;
+  /** Bumped by every load: a load that finishes after a newer one started is ignored. */
+  private generation = 0;
+  /** A load is under way: the host still reports the previous item, so polls are not shown. */
+  private loading = false;
+
+  /** Play `track`; `queue` is the list it came from (defaults to just this track). */
+  async play(track: TrackItem, queue: TrackItem[] = [track]): Promise<void> {
+    const index = queue.findIndex(item => (item.entryId ?? item.videoId) === (track.entryId ?? track.videoId));
+    this.queue = queue;
+    this.reorder(Math.max(0, index));
+    await this.start(track);
+  }
+
+  async toggle(): Promise<void> {
+    if (!this.track) return;
+    if (this.snapshot.status === "ended" || this.snapshot.status === "error") { await this.start(this.track); return; }
+    this.apply(await backend().playback.setPlaying(!this.playing));
+  }
+
+  async next(): Promise<void> { await this.step(1, true); }
+
+  async previous(): Promise<void> {
+    if (this.track && this.snapshot.positionMs > restartThresholdMs) {
+      this.apply(await backend().playback.seek(0));
+      return;
+    }
+    await this.step(-1, true);
+  }
+
+  async seek(fraction: number): Promise<void> {
+    if (!this.track || this.snapshot.durationMs <= 0) return;
+    // The host takes whole milliseconds; a fraction of the length rarely is one.
+    const target = Math.round(Math.max(0, Math.min(1, fraction)) * this.snapshot.durationMs);
+    this.apply(await backend().playback.seek(target));
+  }
+
+  /** Take a snapshot produced elsewhere (a committed audio ⇄ music-video switch). */
+  adopt(snapshot: PlaybackSnapshot): void {
+    this.apply(snapshot);
+  }
+
+  /** Pause and report the moment paused at (for handing over to a music video). */
+  async pauseHere(): Promise<PlaybackSnapshot> {
+    const snapshot = await backend().playback.setPlaying(false);
+    this.apply(snapshot);
+    return snapshot;
+  }
+
+  /** Read the host's state once (e.g. volume at launch) without starting anything. */
+  async sync(): Promise<void> {
+    await this.poll();
+  }
+
+  async setVolume(volume: number): Promise<void> {
+    const level = Math.max(0, Math.min(1, volume));
+    if (level > 0.001) this.audible = level;
+    this.apply(await backend().playback.setVolume(level));
+  }
+
+  /** Decision D6: mute, or restore the last audible level (also after dragging to zero). */
+  async toggleMute(): Promise<void> {
+    await this.setVolume(this.snapshot.volume <= 0.001 ? this.audible : 0);
+  }
+
+  /** Move by `deltaMs` within the current item (shortcuts). */
+  async nudge(deltaMs: number): Promise<void> {
+    if (!this.track || this.snapshot.durationMs <= 0) return;
+    const target = Math.round(Math.max(0, Math.min(this.snapshot.durationMs, this.snapshot.positionMs + deltaMs)));
+    this.apply(await backend().playback.seek(target));
+  }
+
+  setShuffle(on: boolean): void {
+    this.shuffle = on;
+    localStorage.setItem("nasti.shuffle", on ? "on" : "off");
+    this.reorder(this.order[this.cursor] ?? 0);
+  }
+
+  cycleRepeat(): void {
+    this.repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
+    localStorage.setItem("nasti.repeat", this.repeat);
+  }
+
+  /** Called when the host reports the current item has ended. */
+  private async finished(): Promise<void> {
+    if (this.advancing) return;
+    this.advancing = true;
+    try {
+      if (this.repeat === "one" && this.track) await this.start(this.track);
+      // Settings → Playback: "stop on the current track" ends here (repeat-one still repeats).
+      else if (settings.afterEnd === "next") await this.step(1, false);
+    } finally {
+      this.advancing = false;
+    }
+  }
+
+  /** `manual`: a user skip wraps around the list even with repeat off; reaching the end on its own stops.
+   *  On its own, a track that cannot be loaded (removed, region-locked) is skipped, up to a few in a row. */
+  private async step(delta: 1 | -1, manual: boolean): Promise<void> {
+    for (let attempt = 0; attempt < (manual ? 1 : maxSkippedFailures); attempt++) {
+      if (!this.queue.length) return;
+      let cursor = this.cursor + delta;
+      if (cursor < 0 || cursor >= this.order.length) {
+        if (!manual && this.repeat === "off") return;
+        if (this.shuffle && delta > 0) this.reorder(-1);
+        cursor = (cursor + this.order.length) % this.order.length;
+      }
+      this.cursor = cursor;
+      if (await this.start(this.queue[this.order[cursor]])) return;
+    }
+  }
+
+  private reorder(first: number): void {
+    const length = this.queue.length;
+    this.order = this.shuffle ? shuffled(length, first) : [...Array(length).keys()];
+    this.cursor = Math.max(0, this.order.indexOf(first));
+  }
+
+  /** Load and play `track`. Returns false (and shows the error) if the host could not load it.
+   *  The player shows the new track at once; the host resolves only where a burst of skips ends. */
+  private async start(track: TrackItem): Promise<boolean> {
+    // The detail page follows playback: if it was showing the track that was playing, it moves
+    // on to this one (lyrics, cassette, and the archive position when you go back). A row picked
+    // by hand in its list (not the playing one) stays put.
+    const was = this.track;
+    if (was && ui.detailTrack && occurrence(ui.detailTrack) === occurrence(was)) ui.detailTrack = track;
+    this.track = track;
+    const generation = ++this.generation;
+    this.loading = true;
+    this.apply({ ...idlePlayback, videoId: track.videoId, volume: this.snapshot.volume, status: "loading" });
+    try {
+      const snapshot = await backend().playback.load({
+        videoId: track.videoId,
+        title: track.title,
+        artist: track.artists.map(artist => artist.name).join(", "),
+      });
+      if (generation !== this.generation) return true; // a newer track took over
+      this.loading = false;
+      this.apply(snapshot);
+      void this.preloadAround(generation);
+      return true;
+    } catch (error) {
+      if (generation !== this.generation) return true;
+      this.loading = false;
+      this.apply({ ...idlePlayback, videoId: track.videoId, volume: this.snapshot.volume, status: "error", error: String(error) });
+      return false;
+    }
+  }
+
+  /** Resolve the tracks a skip is likely to land on, one at a time in the background: the next,
+   *  the previous, then the one after next. Stops as soon as another track starts. */
+  private async preloadAround(generation: number): Promise<void> {
+    const wanted = new Set<string>();
+    for (const offset of [1, -1, 2]) {
+      const track = this.neighbour(offset);
+      if (!track || track.videoId === this.track?.videoId || wanted.has(track.videoId)) continue;
+      wanted.add(track.videoId);
+      if (generation !== this.generation) return;
+      await backend().playback.preload(track.videoId).catch(() => {});
+    }
+  }
+
+  /** The track `offset` steps away in play order, following the same wrap rules as skipping. */
+  private neighbour(offset: number): TrackItem | undefined {
+    const length = this.order.length;
+    if (!length) return undefined;
+    let index = this.cursor + offset;
+    if (index < 0 || index >= length) {
+      // Past either end a reshuffle picks an unknown track; otherwise the list wraps on repeat.
+      if (this.shuffle || this.repeat === "off") return undefined;
+      index = ((index % length) + length) % length;
+    }
+    return this.queue[this.order[index]];
+  }
+
+  private apply(snapshot: PlaybackSnapshot): void {
+    // While a new track loads, answers about the previous item (a pause, a poll) are stale.
+    if (this.loading && snapshot.videoId !== this.track?.videoId) return;
+    const wasEnded = this.snapshot.status === "ended";
+    this.snapshot = snapshot;
+    if (snapshot.status === "ended" && !wasEnded && snapshot.videoId === this.track?.videoId) void this.finished();
+    const wanted = !this.track ? 0 : this.playing ? activePollMs : idlePollMs;
+    if (wanted !== this.timerMs) {
+      if (this.timer !== null) clearInterval(this.timer);
+      this.timer = wanted ? window.setInterval(() => void this.poll(), wanted) : null;
+      this.timerMs = wanted;
+    }
+  }
+
+  private async poll(): Promise<void> {
+    if (this.loading) return;
+    try {
+      const snapshot = await backend().playback.state();
+      if (this.loading) return;
+      this.apply(snapshot);
+    } catch {
+      // A transient host error leaves the last snapshot in place; the next poll retries.
+    }
+  }
+}
+
+export const playback = new Playback();

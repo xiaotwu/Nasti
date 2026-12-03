@@ -39,8 +39,9 @@ cd "$root_dir"
 if [ ! -x node_modules/.bin/tauri ]; then
   pnpm install --frozen-lockfile
 fi
-cd "$root_dir/hosts/load-bearing-crew"
-node "$root_dir/scripts/with-build-budget.mjs" "$scratch_dir" "$root_dir/packages/prism-glass-ui/dist" -- \
+cd "$root_dir/hosts/macos"
+ui_dist="$root_dir/packages/nasti-ui/dist"
+node "$root_dir/scripts/with-build-budget.mjs" "$scratch_dir" "$ui_dist" -- \
   "$root_dir/node_modules/.bin/tauri" build --debug --bundles app
 
 test -d "$bundle"
@@ -70,6 +71,6 @@ case "$mode" in
     exit 1
     ;;
   --logs|--telemetry)
-    /usr/bin/log stream --info --style compact --predicate 'process == "load-bearing-crew" OR process == "Nasti"'
+    /usr/bin/log stream --info --style compact --predicate 'process == "nasti" OR process == "Nasti"'
     ;;
 esac

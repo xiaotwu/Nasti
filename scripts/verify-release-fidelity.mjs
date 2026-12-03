@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifest = readFileSync(resolve(root, "docs/RELEASE_FIDELITY_SHA256SUMS"), "utf8");
+// Optional: the built frontend (packages/nasti-ui/dist) and the packaged app (Nasti.app).
 const frontend = process.argv[2] ? resolve(process.argv[2]) : null;
+const bundle = process.argv[3] ? resolve(process.argv[3]) : null;
 
 function verifyFile(path, expected) {
   const actual = createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -38,10 +40,13 @@ function verifyEmptyCatalog(directory) {
 }
 
 verifyEmptyCatalog(resolve(root, "assets/authorized-media"));
-if (frontend) verifyEmptyCatalog(resolve(frontend, "authorized-media"));
+// nasti-ui serves only foundry-art; the library catalog ships as a host resource. If a build
+// ever carries an authorized-media folder, it must still be the empty catalog.
+if (frontend && existsSync(resolve(frontend, "authorized-media"))) verifyEmptyCatalog(resolve(frontend, "authorized-media"));
+if (bundle) verifyEmptyCatalog(resolve(bundle, "Contents/Resources/authorized-media"));
 
-const host = JSON.parse(readFileSync(resolve(root, "hosts/load-bearing-crew/src-tauri/tauri.conf.json"), "utf8"));
-const ui = JSON.parse(readFileSync(resolve(root, "packages/prism-glass-ui/package.json"), "utf8"));
+const host = JSON.parse(readFileSync(resolve(root, "hosts/macos/src-tauri/tauri.conf.json"), "utf8"));
+const ui = JSON.parse(readFileSync(resolve(root, "packages/nasti-ui/package.json"), "utf8"));
 if (host.productName !== "Nasti" || host.version !== ui.version) {
   throw new Error("Release requires the Nasti name and matching host and Settings versions");
 }

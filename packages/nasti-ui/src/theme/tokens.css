@@ -1,0 +1,138 @@
+/*
+ * Nasti design tokens. Components reference these names only; no raw colors or sizes elsewhere.
+ * Semantics (design §2): warm gold = selected, emerald = currently playing only.
+ * Controls, focus rings and the volume track use neutral ink.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg: #ebe6df;
+  --bg-raised: #f4f0e9;
+  --glass: rgb(248 245 240 / .66);
+  --glass-strong: rgb(250 248 244 / .86);
+  --glass-line: rgb(75 65 51 / .14);
+  --glass-shadow: 0 8px 28px rgb(59 50 35 / .12);
+
+  /* Ink */
+  --ink: #232420;
+  --ink-2: #57534c;   /* secondary text */
+  --ink-3: #7d776e;   /* tertiary / meta */
+  --line: rgb(75 65 51 / .16);
+  --hover: rgb(75 65 51 / .08);
+  --press: rgb(75 65 51 / .14);
+
+  /* Semantic accents */
+  --selected: #8a6424;
+  --selected-soft: rgb(169 131 68 / .17);
+  --playing: #187750;
+  --playing-soft: rgb(24 119 80 / .14);
+  --danger: #a33a2c;
+  /* Startup animation (design §8): colours of the approved art, warm white / warm charcoal. */
+  --boot-bg: #e3dad5; --boot-ink: #3f3832; --boot-edge: #fff1e0;
+
+  /* Controls */
+  --primary: #232420;       /* filled play button */
+  --primary-ink: #f4f0e9;
+  --track: rgb(35 36 32 / .16);
+  --track-fill: var(--ink);
+  --focus: rgb(35 36 32 / .55);
+
+  /* Glass material */
+  --blur: 22px;
+  --saturate: 130%;
+
+  /* Type */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  /* Text sizes are fluid: full size at 1280 px wide and up, about 86% at 800 px. */
+  --text-xs: clamp(9.46px, calc(6.89px + 0.3208vw), 11px);
+  --text-sm: clamp(10.32px, calc(7.52px + 0.35vw), 12px);
+  --text-md: clamp(11.18px, calc(8.15px + 0.3792vw), 13px);
+  --text-lg: clamp(12.9px, calc(9.4px + 0.4375vw), 15px);
+  --text-xl: clamp(17.2px, calc(12.53px + 0.5833vw), 20px);
+  --text-display: 56px;
+  /* Page and section headings, fluid like the text sizes above (narrow windows, design §7). */
+  --text-page: clamp(25.8px, calc(18.8px + 0.875vw), 30px);
+  --text-section: clamp(20.64px, calc(15.04px + 0.7vw), 24px);
+  --text-title: clamp(27.52px, calc(20.05px + 0.9333vw), 32px);
+
+  /* Space & shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --shell-pad: clamp(20px, 3vw, 40px);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  /* Component sizes */
+  --icon-button: 32px;
+  --icon: 16px;
+  --capsule-pad: 5px;
+  --capsule-height: calc(var(--icon-button) + var(--capsule-pad) * 2 + 2px);
+  --player-height: 56px;
+  --player-width: min(640px, 100vw - 2 * var(--shell-pad));
+  --progress-height: 4px;   /* thicker than v0.1.3 (gap list B3) */
+  --cover-sm: 36px;
+
+  /* Motion (design §7, §8) */
+  --dur-fast: 120ms;
+  --dur-med: 180ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #222120;
+  --bg-raised: #2d2b29;
+  --glass: rgb(48 46 43 / .62);
+  --glass-strong: rgb(44 42 40 / .9);
+  --glass-line: rgb(238 228 214 / .13);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / .38);
+
+  --ink: #efebe5;
+  --ink-2: #beb7af;
+  --ink-3: #958e85;
+  --line: rgb(237 228 210 / .15);
+  --hover: rgb(238 228 211 / .09);
+  --press: rgb(238 228 211 / .15);
+
+  --selected: #d2ac6a;
+  --selected-soft: rgb(210 172 106 / .2);
+  --playing: #61d3a2;
+  --playing-soft: rgb(97 211 162 / .16);
+  --danger: #ef8a78;
+  --boot-bg: #352f2e; --boot-ink: #e5d8cc;
+
+  --primary: #efebe5;
+  --primary-ink: #222120;
+  --track: rgb(239 235 229 / .18);
+  --focus: rgb(239 235 229 / .6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; }
+}
+:root[data-motion="reduced"] { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; }
+
+/* Base */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--text-md) / 1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -6,7 +6,6 @@ const requiredFiles = [
   "contracts/ipc-models.rs",
   "contracts/scene-bridge.ts",
   "contracts/schema.sql",
-  "contracts/mock-ipc.ts",
   "assets/foundry-art/nasti-illust/nasti_e2_reference.jpg",
   "assets/foundry-art/nasti-illust/e2-visual-tokens.json"
 ];

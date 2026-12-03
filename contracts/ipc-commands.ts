@@ -1,6 +1,6 @@
 // Shared wire contract for the desktop host and browser preview.
 
-export type ThemeVariant = "celestial-cyan" | "banshee-obsidian";
+export type ThemeVariant = "light" | "dark";
 export type AtelierDisplayMode = "diamond-companion" | "wand-minimal" | "hidden";
 export type CassetteStatusBadge = "song" | "mv" | "vault";
 export type MediaMode = "audio" | "video";
@@ -65,6 +65,29 @@ export interface LyricLine {
   duetSide?: "left" | "right" | null;
 }
 
+/** Where a track's lyrics came from (decision D7: LRCLIB first, YouTube Music as fallback). */
+export type LyricsSource = "catalog" | "lrclib" | "netease" | "youtube-music";
+
+export interface LyricsLookup {
+  videoId: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  durationSec: number;
+}
+
+export interface LyricsResult {
+  /** `null` when no source had lyrics for this track. */
+  source: LyricsSource | null;
+  /** Lines carry real timings; otherwise every line has startMs = endMs = 0 and is shown as plain text. */
+  synced: boolean;
+  /** The source knows this track has no vocals (e.g. most classical pieces). */
+  instrumental: boolean;
+  /** Credit line to show with the lyrics, e.g. "LRCLIB" or "Source: Musixmatch". */
+  attribution?: string | null;
+  lines: LyricLine[];
+}
+
 export interface PlaybackSpectrum {
   rms: number;
   subBass: number;
@@ -119,6 +142,8 @@ export interface PlaybackController {
   playback_prepare(args: { switchId: number; videoId: string; mode: MediaMode; title?: string; artist?: string }): Promise<void>;
   playback_commit(args: { switchId: number; alignTime: boolean; positionMs: number; autoplay?: boolean }): Promise<PreparedPlayback>;
   playback_cancel_preparation(args: { switchId: number }): Promise<void>;
+  /** Resolve a track ahead of time (the next in the queue), so it starts at once. Best effort. */
+  playback_preload(args: { videoId: string }): Promise<void>;
 }
 
 export interface AuthorizedCatalog {
@@ -191,6 +216,7 @@ export interface NastiIpcContract extends PlaybackController {
   vault_list_tracks(): Promise<VaultItem[]>;
   vault_set_storage_limit(args: { limitBytes: number }): Promise<void>;
   lyrics_get_synced(args: { videoId: string }): Promise<LyricLine[]>;
+  lyrics_lookup(args: LyricsLookup): Promise<LyricsResult>;
 }
 
 export interface AppUpdateStatus {
@@ -208,6 +234,9 @@ export interface YoutubeStatus {
   canConnect: boolean;
   connected: boolean;
   channelId?: string | null;
+  /** The signed-in channel's name and avatar, once known. */
+  channelTitle?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface YoutubePlaylistSummary {

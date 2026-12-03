@@ -1,6 +1,6 @@
 /**
- * NASTI // 2D Prism Glass UI <-> 3D Skyframe Scene & E2 Atelier Bridge
- * Decouples Agent-3 (`skyframe-3d`) and Agent-4 (`prism-glass-ui`).
+ * Bridge between the interface (`packages/nasti-ui`) and the 3D archive scene
+ * (`packages/nasti-scene`).
  */
 
 import type { PlaylistColumn, TrackItem, ThemeVariant } from "./ipc-commands";
@@ -33,7 +33,7 @@ export interface AudioSpectrumFrame {
   bars32: Float32Array;         // 32段频谱，直接驱动精英二右下角风格的「金色竖条声波铭文」
 }
 
-export interface SkyframeSceneController {
+export interface ArchiveSceneController {
   mount(container: HTMLElement): Promise<void>;
   dispose(): void;
   setSelectionListener(listener: ((selection: SceneSelection) => void) | null): void;

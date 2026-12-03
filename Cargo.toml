@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/uraniborg-core",
-    "crates/convallis-pipe",
-    "hosts/load-bearing-crew/src-tauri",
+    "crates/nasti-library",
+    "crates/nasti-media",
+    "hosts/macos/src-tauri",
 ]
 
 [workspace.package]

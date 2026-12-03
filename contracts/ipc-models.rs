@@ -77,6 +77,35 @@ pub struct LyricLine {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LyricsSource {
+    Catalog,
+    Lrclib,
+    Netease,
+    YoutubeMusic,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsLookup {
+    pub video_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub duration_sec: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsResult {
+    pub source: Option<LyricsSource>,
+    pub synced: bool,
+    pub instrumental: bool,
+    pub attribution: Option<String>,
+    pub lines: Vec<LyricLine>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MediaMode {
     Audio,
@@ -336,6 +365,9 @@ pub struct YoutubeStatus {
     pub can_connect: bool,
     pub connected: bool,
     pub channel_id: Option<String>,
+    /// The signed-in channel's name and avatar (shown on the account button), once known.
+    pub channel_title: Option<String>,
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

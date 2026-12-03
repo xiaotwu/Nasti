@@ -3,7 +3,7 @@ node_modules/
 target/
 dist/
 .nasti-build/
-hosts/load-bearing-crew/src-tauri/gen/
+hosts/macos/src-tauri/gen/
 .env
 .env.*
 youtube-oauth-client.json
