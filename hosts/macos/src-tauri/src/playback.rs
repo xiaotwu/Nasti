@@ -577,7 +577,10 @@ mod native {
     }
 
     pub(crate) fn shutdown() {
-        WINDOW_CLOSED.store(true, Ordering::Release);
+        // Called when the window is destroyed and again when the app exits.
+        if WINDOW_CLOSED.swap(true, Ordering::AcqRel) {
+            return;
+        }
         LOAD_REVISION.fetch_add(1, Ordering::Relaxed);
         PREPARATION.store(0, Ordering::Release);
         // The native shutdown entry point dispatches to AppKit when necessary.

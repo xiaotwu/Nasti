@@ -25,8 +25,19 @@ pub fn run() {
             catalog_commands::setup(app)
         })
         .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
-                playback::shutdown();
+            if window.label() != "main" {
+                return;
+            }
+            match event {
+                // macOS: the red close button only hides the window; playback keeps going and
+                // the Dock icon brings it back. Quit (⌘Q) still ends the app.
+                #[cfg(target_os = "macos")]
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                tauri::WindowEvent::Destroyed => playback::shutdown(),
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -58,6 +69,19 @@ pub fn run() {
             playback::playback_cancel_preparation,
             youtube_commands::youtube_playlist_action,
         ])
-        .run(tauri::generate_context!())
-        .expect("Nasti desktop host failed");
+        .build(tauri::generate_context!())
+        .expect("Nasti desktop host failed")
+        .run(|app, event| match event {
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => {
+                use tauri::Manager;
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+            tauri::RunEvent::Exit => playback::shutdown(),
+            _ => {}
+        });
 }
