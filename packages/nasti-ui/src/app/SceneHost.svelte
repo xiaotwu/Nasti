@@ -6,7 +6,7 @@
   import type { SceneSelection } from "../../../../contracts/scene-bridge";
   import type { TrackItem } from "../ipc/backend";
   import { t } from "../i18n";
-  import { attachScene } from "../state/archive";
+  import { attachScene, takePendingFocus } from "../state/archive";
   import { hover } from "../state/hover.svelte";
   import { backend } from "../state/backend";
   import { library } from "../state/library.svelte";
@@ -66,7 +66,16 @@
   const tell = (call: (scene: ArchiveScene) => void) => { if (scene) untrack(() => call(scene!)); };
 
   // Signed out or empty: an empty column list keeps the decorative archive (decision D3).
-  $effect(() => { const columns = $state.snapshot(library.columns); tell(s => s.setColumns(columns)); });
+  $effect(() => {
+    const columns = $state.snapshot(library.columns);
+    tell(s => {
+      s.setColumns(columns);
+      // A selection asked for before the scene had these columns (the last session at launch).
+      const focus = takePendingFocus();
+      const target = focus && columns.find(column => column.playlistId === focus.playlistId);
+      if (focus && target) s.focusTrack(target.columnIndex, focus.track);
+    });
+  });
   $effect(() => { scene?.setTheme(theme.resolved); });
   // Settings (design §7): motion, wrapping at the ends, 3D quality, power saving.
   $effect(() => { scene?.setReducedMotion(settings.reducedMotion); });

@@ -21,7 +21,13 @@
   });
 
   async function choose(id: string | null) {
-    try { outputs = await backend().playback.setOutput(id); onclose(); }
+    try {
+      outputs = await backend().playback.setOutput(id);
+      // Decision D17: the choice is used again at the next launch (if that device is connected).
+      if (id) localStorage.setItem("nasti.output", id);
+      else localStorage.removeItem("nasti.output");
+      onclose();
+    }
     catch { error = true; }
   }
 

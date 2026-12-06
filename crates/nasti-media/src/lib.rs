@@ -3,6 +3,7 @@
 pub mod models;
 
 mod archive_media;
+mod mp4_duration;
 mod pipe;
 mod vault;
 mod youtube_media;

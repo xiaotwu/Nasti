@@ -1,9 +1,10 @@
 use crate::archive_media::{ArchiveHttp, ArchiveMedia, MP3_MIME};
+use crate::mp4_duration::{self, Header, HEADER_LIMIT};
 use crate::vault::{valid_media_id, Vault, VaultError, VaultPlaybackFile, VIDEO_ONLY};
 use crate::youtube_media::{
     youtube_vault_key, YoutubeHttp, YoutubePublicPlaylist, YoutubeSearchResults, YoutubeStream,
 };
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, State};
 use axum::http::header::{
     ACCEPT_RANGES, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE,
@@ -11,13 +12,14 @@ use axum::http::header::{
 use axum::http::{HeaderMap, Method, Response, StatusCode};
 use axum::routing::get;
 use axum::Router;
-use futures_util::StreamExt;
+use futures_util::{Stream, StreamExt};
 use std::{
     collections::HashMap,
     io,
     io::SeekFrom,
     path::PathBuf,
-    sync::{Arc, Mutex, RwLock},
+    pin::Pin,
+    sync::{Arc, Mutex, OnceLock, RwLock},
 };
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -150,6 +152,9 @@ struct PlaybackEntry {
     mode: String,
     original: OriginalMedia,
     vault: Mutex<PlaybackVault>,
+    /// Header bytes to clear so the player sees the real length (see `mp4_duration`); learnt
+    /// from the first bytes served. Empty when the media needs no change.
+    duration_fix: OnceLock<Vec<(u64, u64)>>,
 }
 
 struct PlaybackVault {
@@ -387,6 +392,7 @@ impl MediaPipe {
                 active: true,
                 file: self.registry.vault.playback_file(media_id, mode),
             }),
+            duration_fix: OnceLock::new(),
         });
         playbacks.insert(key.clone(), Arc::clone(&entry));
         Some(PlaybackSource {
@@ -461,12 +467,14 @@ async fn serve(
 
     if let Some(lease) = playback.vault_file(&registry.vault) {
         if let Ok(file) = lease.open() {
-            return serve_file(File::from_std(file), &headers, method, mime, Some(lease)).await;
+            let fix = matches!(playback.original, OriginalMedia::Youtube(_) | OriginalMedia::VaultOnly)
+                .then(|| Arc::clone(&playback));
+            return serve_file(File::from_std(file), &headers, method, mime, Some(lease), fix).await;
         }
     }
     match &playback.original {
         OriginalMedia::Bundled(path) => match File::open(path).await {
-            Ok(file) => serve_file(file, &headers, method, mime, None).await,
+            Ok(file) => serve_file(file, &headers, method, mime, None, None).await,
             Err(_) => empty_response(StatusCode::NOT_FOUND),
         },
         OriginalMedia::Archive(media) => {
@@ -487,14 +495,18 @@ async fn serve(
                 Ok(first) => range.response(
                     size,
                     mime,
-                    youtube_body(
-                        registry.clone(),
-                        playback.clone(),
-                        first,
+                    Body::from_stream(fix_durations(
+                        youtube_body(
+                            registry.clone(),
+                            playback.clone(),
+                            first,
+                            range.start,
+                            first_end,
+                            range.end(),
+                        ),
                         range.start,
-                        first_end,
-                        range.end(),
-                    ),
+                        playback.clone(),
+                    )),
                 ),
                 Err(_) => empty_response(StatusCode::BAD_GATEWAY),
             }
@@ -554,6 +566,7 @@ async fn serve_file(
     method: Method,
     mime: &str,
     lease: Option<VaultPlaybackFile>,
+    fix: Option<Arc<PlaybackEntry>>,
 ) -> Response<Body> {
     let Ok(metadata) = file.metadata().await else {
         return empty_response(StatusCode::INTERNAL_SERVER_ERROR);
@@ -565,13 +578,33 @@ async fn serve_file(
     if method == Method::HEAD {
         return range.response(size, mime, Body::empty());
     }
-    if range.start > 0 && file.seek(SeekFrom::Start(range.start)).await.is_err() {
+    // A saved YouTube copy has the same doubled length as the stream: read its header once.
+    let fields = match &fix {
+        Some(entry) => match entry.duration_fix.get() {
+            Some(fields) => fields.clone(),
+            None => {
+                let mut head = vec![0; HEADER_LIMIT.min(size as usize)];
+                let read = file.read_exact(&mut head).await.is_ok();
+                let fields = match (read, mp4_duration::header(&head)) {
+                    (true, Header::Fields(fields)) => fields,
+                    _ => Vec::new(),
+                };
+                entry.duration_fix.get_or_init(|| fields).clone()
+            }
+        },
+        None => Vec::new(),
+    };
+    if file.seek(SeekFrom::Start(range.start)).await.is_err() {
         return empty_response(StatusCode::INTERNAL_SERVER_ERROR);
     }
+    let mut offset = range.start;
     let body = ReaderStream::new(file.take(range.length)).map(move |chunk| {
         // Keep removed bytes accounted for until this Range response releases the file.
         let _ = &lease;
-        chunk
+        let chunk = chunk?;
+        let at = offset;
+        offset += chunk.len() as u64;
+        Ok::<_, io::Error>(patched(chunk, at, &fields))
     });
     range.response(size, mime, Body::from_stream(body))
 }
@@ -600,6 +633,58 @@ async fn serve_archive(
 
 const YOUTUBE_RANGE_CHUNK: u64 = 4 * 1024 * 1024;
 
+type ByteStream = Pin<Box<dyn Stream<Item = io::Result<Bytes>> + Send>>;
+
+fn patched(chunk: Bytes, offset: u64, fields: &[(u64, u64)]) -> Bytes {
+    let end = offset + chunk.len() as u64;
+    if !fields.iter().any(|&(start, length)| start < end && start + length > offset) {
+        return chunk;
+    }
+    let mut owned = chunk.to_vec();
+    mp4_duration::patch(&mut owned, offset, fields);
+    Bytes::from(owned)
+}
+
+/// Clears the doubled length in a YouTube stream's header (see `mp4_duration`). A response from
+/// the start of the file holds the header back until it is complete, then remembers what to
+/// clear for every later response of this playback.
+fn fix_durations(inner: ByteStream, start: u64, entry: Arc<PlaybackEntry>) -> ByteStream {
+    let collecting = (start == 0 && entry.duration_fix.get().is_none()).then(Vec::new);
+    Box::pin(futures_util::stream::try_unfold(
+        (inner, start, collecting, entry),
+        |(mut inner, offset, mut collecting, entry)| async move {
+            loop {
+                let next = inner.next().await.transpose()?;
+                let Some(buffer) = collecting.as_mut() else {
+                    let Some(chunk) = next else { return Ok(None) };
+                    let fields = entry.duration_fix.get().map(Vec::as_slice).unwrap_or_default();
+                    let length = chunk.len() as u64;
+                    let chunk = patched(chunk, offset, fields);
+                    return Ok(Some((chunk, (inner, offset + length, None, entry))));
+                };
+                let ended = next.is_none();
+                if let Some(chunk) = next {
+                    buffer.extend_from_slice(&chunk);
+                }
+                let fields = match mp4_duration::header(buffer) {
+                    Header::Fields(fields) => Some(entry.duration_fix.get_or_init(|| fields).clone()),
+                    Header::NeedMore if ended => None, // a short probe (e.g. bytes 0-1)
+                    Header::NeedMore => continue,
+                };
+                let mut head = collecting.take().unwrap_or_default();
+                if let Some(fields) = fields {
+                    mp4_duration::patch(&mut head, offset, &fields);
+                }
+                if head.is_empty() {
+                    return Ok(None);
+                }
+                let length = head.len() as u64;
+                return Ok(Some((Bytes::from(head), (inner, offset + length, None, entry))));
+            }
+        },
+    ))
+}
+
 fn youtube_body(
     registry: Arc<Registry>,
     playback: Arc<PlaybackEntry>,
@@ -607,8 +692,8 @@ fn youtube_body(
     start: u64,
     first_end: u64,
     end: u64,
-) -> Body {
-    Body::from_stream(futures_util::stream::try_unfold(
+) -> ByteStream {
+    Box::pin(futures_util::stream::try_unfold(
         (registry, playback, first, start, first_end),
         move |(registry, playback, mut response, offset, mut segment_end)| async move {
             if offset > end {
@@ -836,6 +921,7 @@ mod tests {
             Method::GET,
             "audio/mp4",
             Some(lease),
+            None,
         )
         .await;
 
@@ -907,5 +993,51 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(stats.0, 0);
+    }
+
+    fn entry() -> Arc<PlaybackEntry> {
+        Arc::new(PlaybackEntry {
+            media_id: "id".into(),
+            mode: "audio".into(),
+            original: OriginalMedia::VaultOnly,
+            vault: Mutex::new(PlaybackVault { active: true, file: None }),
+            duration_fix: OnceLock::new(),
+        })
+    }
+
+    fn pieces(data: &[u8], size: usize) -> ByteStream {
+        let chunks: Vec<io::Result<Bytes>> =
+            data.chunks(size).map(|piece| Ok(Bytes::copy_from_slice(piece))).collect();
+        Box::pin(futures_util::stream::iter(chunks))
+    }
+
+    async fn collect(stream: ByteStream) -> Vec<u8> {
+        stream
+            .map(|chunk| chunk.unwrap().to_vec())
+            .collect::<Vec<_>>()
+            .await
+            .concat()
+    }
+
+    #[tokio::test]
+    async fn youtube_streams_lose_the_doubled_length_in_every_response() {
+        let file = crate::mp4_duration::tests::sample(true);
+        let mut expected = file.clone();
+        let crate::mp4_duration::Header::Fields(fields) = crate::mp4_duration::header(&file) else {
+            panic!("complete header")
+        };
+        crate::mp4_duration::patch(&mut expected, 0, &fields);
+        let playback = entry();
+        // AVPlayer's two-byte probe passes through untouched and learns nothing.
+        assert_eq!(collect(fix_durations(pieces(&file[..2], 1), 0, playback.clone())).await, &file[..2]);
+        assert!(playback.duration_fix.get().is_none());
+        // The first full read, in small pieces, comes out with the header fixed.
+        assert_eq!(collect(fix_durations(pieces(&file, 5), 0, playback.clone())).await, expected);
+        // A later read starting inside the header is fixed from what was learnt.
+        let from = 40;
+        assert_eq!(
+            collect(fix_durations(pieces(&file[from..], 9), from as u64, playback.clone())).await,
+            &expected[from..]
+        );
     }
 }

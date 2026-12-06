@@ -21,6 +21,12 @@ const stored = <T extends string>(key: string, allowed: readonly T[], fallback: 
   return (allowed as readonly string[]).includes(value ?? "") ? value as T : fallback;
 };
 
+/** A saved level in [0, 1], or null. */
+const storedLevel = (key: string): number | null => {
+  const value = Number(localStorage.getItem(key) ?? "NaN");
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+};
+
 function shuffled(length: number, first: number): number[] {
   const rest = [...Array(length).keys()].filter(index => index !== first);
   for (let i = rest.length - 1; i > 0; i--) {
@@ -53,6 +59,34 @@ class Playback {
   private generation = 0;
   /** A load is under way: the host still reports the previous item, so polls are not shown. */
   private loading = false;
+  /** Decision D17: the track from the last session is shown paused here and loads only when
+   *  played, starting from this position. Null once anything has been loaded. */
+  private resumeAt: number | null = null;
+
+  /** Show `track` paused at `positionMs` (the last session) without loading it. */
+  resume(track: TrackItem, queue: TrackItem[], positionMs: number, knownDurationMs = 0): void {
+    const index = queue.findIndex(item => occurrence(item) === occurrence(track));
+    this.queue = queue;
+    this.reorder(Math.max(0, index));
+    this.track = track;
+    const durationMs = Math.max(0, Math.round(knownDurationMs || track.durationSec * 1000));
+    this.resumeAt = Math.max(0, Math.min(Math.round(positionMs), durationMs || Math.round(positionMs)));
+    this.snapshot = { ...idlePlayback, videoId: track.videoId, volume: this.snapshot.volume, status: "paused", positionMs: this.resumeAt, durationMs };
+  }
+
+  /** Moves the paused resume point (before anything is loaded). */
+  private moveResume(positionMs: number): void {
+    this.resumeAt = Math.max(0, Math.round(positionMs));
+    this.snapshot = { ...this.snapshot, positionMs: this.resumeAt };
+  }
+
+  /** Decision D17: the volume (and the level a mute returns to) from the last session. */
+  async restoreVolume(): Promise<void> {
+    const audible = storedLevel("nasti.volumeAudible");
+    if (audible !== null && audible > 0.001) this.audible = audible;
+    const level = storedLevel("nasti.volume");
+    if (level !== null) await this.setVolume(level).catch(() => {});
+  }
 
   /** Play `track`; `queue` is the list it came from (defaults to just this track). */
   async play(track: TrackItem, queue: TrackItem[] = [track]): Promise<void> {
@@ -64,6 +98,7 @@ class Playback {
 
   async toggle(): Promise<void> {
     if (!this.track) return;
+    if (this.resumeAt !== null) { await this.start(this.track, this.resumeAt); return; }
     if (this.snapshot.status === "ended" || this.snapshot.status === "error") { await this.start(this.track); return; }
     this.apply(await backend().playback.setPlaying(!this.playing));
   }
@@ -72,6 +107,7 @@ class Playback {
 
   async previous(): Promise<void> {
     if (this.track && this.snapshot.positionMs > restartThresholdMs) {
+      if (this.resumeAt !== null) { this.moveResume(0); return; }
       this.apply(await backend().playback.seek(0));
       return;
     }
@@ -82,16 +118,19 @@ class Playback {
     if (!this.track || this.snapshot.durationMs <= 0) return;
     // The host takes whole milliseconds; a fraction of the length rarely is one.
     const target = Math.round(Math.max(0, Math.min(1, fraction)) * this.snapshot.durationMs);
+    if (this.resumeAt !== null) { this.moveResume(target); return; }
     this.apply(await backend().playback.seek(target));
   }
 
   /** Take a snapshot produced elsewhere (a committed audio ⇄ music-video switch). */
   adopt(snapshot: PlaybackSnapshot): void {
+    this.resumeAt = null;
     this.apply(snapshot);
   }
 
   /** Pause and report the moment paused at (for handing over to a music video). */
   async pauseHere(): Promise<PlaybackSnapshot> {
+    if (this.resumeAt !== null) return this.snapshot; // nothing loaded yet: already paused here
     const snapshot = await backend().playback.setPlaying(false);
     this.apply(snapshot);
     return snapshot;
@@ -105,6 +144,8 @@ class Playback {
   async setVolume(volume: number): Promise<void> {
     const level = Math.max(0, Math.min(1, volume));
     if (level > 0.001) this.audible = level;
+    localStorage.setItem("nasti.volume", String(level));
+    localStorage.setItem("nasti.volumeAudible", String(this.audible));
     this.apply(await backend().playback.setVolume(level));
   }
 
@@ -117,6 +158,7 @@ class Playback {
   async nudge(deltaMs: number): Promise<void> {
     if (!this.track || this.snapshot.durationMs <= 0) return;
     const target = Math.round(Math.max(0, Math.min(this.snapshot.durationMs, this.snapshot.positionMs + deltaMs)));
+    if (this.resumeAt !== null) { this.moveResume(target); return; }
     this.apply(await backend().playback.seek(target));
   }
 
@@ -168,19 +210,21 @@ class Playback {
 
   /** Load and play `track`. Returns false (and shows the error) if the host could not load it.
    *  The player shows the new track at once; the host resolves only where a burst of skips ends. */
-  private async start(track: TrackItem): Promise<boolean> {
+  private async start(track: TrackItem, positionMs = 0): Promise<boolean> {
     // The detail page follows playback: if it was showing the track that was playing, it moves
     // on to this one (lyrics, cassette, and the archive position when you go back). A row picked
     // by hand in its list (not the playing one) stays put.
     const was = this.track;
     if (was && ui.detailTrack && occurrence(ui.detailTrack) === occurrence(was)) ui.detailTrack = track;
     this.track = track;
+    this.resumeAt = null;
     const generation = ++this.generation;
     this.loading = true;
-    this.apply({ ...idlePlayback, videoId: track.videoId, volume: this.snapshot.volume, status: "loading" });
+    this.apply({ ...idlePlayback, videoId: track.videoId, volume: this.snapshot.volume, status: "loading", positionMs });
     try {
       const snapshot = await backend().playback.load({
         videoId: track.videoId,
+        ...(positionMs > 0 ? { positionMs } : {}),
         title: track.title,
         artist: track.artists.map(artist => artist.name).join(", "),
       });
@@ -224,8 +268,12 @@ class Playback {
   }
 
   private apply(snapshot: PlaybackSnapshot): void {
-    // While a new track loads, answers about the previous item (a pause, a poll) are stale.
-    if (this.loading && snapshot.videoId !== this.track?.videoId) return;
+    // While a new track loads, or before the resumed one is loaded, answers about another item
+    // (a pause, a poll) are stale; only the volume they report is current.
+    if ((this.loading || this.resumeAt !== null) && snapshot.videoId !== this.track?.videoId) {
+      this.snapshot = { ...this.snapshot, volume: snapshot.volume };
+      return;
+    }
     const wasEnded = this.snapshot.status === "ended";
     this.snapshot = snapshot;
     if (snapshot.status === "ended" && !wasEnded && snapshot.videoId === this.track?.videoId) void this.finished();
@@ -238,7 +286,7 @@ class Playback {
   }
 
   private async poll(): Promise<void> {
-    if (this.loading) return;
+    if (this.loading || this.resumeAt !== null) return;
     try {
       const snapshot = await backend().playback.state();
       if (this.loading) return;

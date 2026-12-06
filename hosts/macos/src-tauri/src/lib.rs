@@ -8,10 +8,12 @@ mod catalog_commands;
 mod playback;
 mod runtime_storage;
 mod ui_locale;
+mod window_frame;
 mod youtube_commands;
 mod youtube_oauth;
 
 pub use nasti_library::models;
+use tauri::Manager;
 
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -21,6 +23,9 @@ pub fn run() {
         .manage(app_update::AppUpdater::default());
     builder
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_frame::restore(&window);
+            }
             playback::install_remote_skip(app.handle());
             catalog_commands::setup(app)
         })
@@ -35,6 +40,11 @@ pub fn run() {
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     let _ = window.hide();
+                }
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    if let Some(window) = window.app_handle().get_webview_window(window.label()) {
+                        window_frame::save_soon(&window);
+                    }
                 }
                 tauri::WindowEvent::Destroyed => playback::shutdown(),
                 _ => {}
@@ -74,7 +84,6 @@ pub fn run() {
         .run(|app, event| match event {
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => {
-                use tauri::Manager;
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.unminimize();
                     let _ = window.show();

@@ -22,3 +22,22 @@ export function focusArchive(column: number, track: number): void {
   if (scene && target) scene.focusTrack(target.columnIndex, track);
   else { library.column = column; library.track = track; }
 }
+
+/** A selection asked for before the scene showed these columns (e.g. the last session at
+ *  launch); the scene host applies it once it has the columns. */
+let pendingFocus: { playlistId: string; track: number } | null = null;
+
+/** Rest the archive on `track` of a playlist, now or as soon as the scene has the columns. */
+export function focusArchiveOn(playlistId: string, track: number): void {
+  const column = library.indexOf(playlistId);
+  if (column < 0) return;
+  library.column = column;
+  library.track = track;
+  pendingFocus = { playlistId, track };
+}
+
+export function takePendingFocus(): { playlistId: string; track: number } | null {
+  const focus = pendingFocus;
+  pendingFocus = null;
+  return focus;
+}

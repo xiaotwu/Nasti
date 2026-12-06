@@ -7,6 +7,7 @@
   import { library } from "../state/library.svelte";
   import { playlists } from "../state/playlists.svelte";
   import { playback } from "../state/playback.svelte";
+  import { restoreSession, watchSession } from "../state/session.svelte";
   import { tools } from "../state/tools.svelte";
   import { updates } from "../state/updates.svelte";
   import { ui } from "../state/ui.svelte";
@@ -60,7 +61,12 @@
     void tools.check();
     updates.watch();
     void vault.refresh();
-    void playback.sync();
+    // Decision D17: volume and output device from the last session, then the host's state.
+    void playback.restoreVolume().then(() => playback.sync());
+    const output = localStorage.getItem("nasti.output");
+    // A device that is not connected now falls back to following the system; the choice is kept.
+    if (output) void backend.playback.setOutput(output).catch(() => {});
+    watchSession();
     void backend.playback.onRemoteSkip(direction => void (direction === "next" ? playback.next() : playback.previous()));
     ready = true;
   });
@@ -69,8 +75,9 @@
   $effect(() => {
     if (!ready) return;
     // Signed in: show the saved snapshot at once, then sync with YouTube in the background.
-    if (account.status === "signed-in") void library.refresh().then(() => playlists.sync({ quiet: true })).then(() => account.refresh());
-    else if (account.status === "signed-out") { library.columns = []; library.loaded = true; }
+    if (account.status === "signed-in") {
+      void library.refresh().then(() => restoreSession()).then(() => playlists.sync({ quiet: true })).then(() => account.refresh());
+    } else if (account.status === "signed-out") { library.columns = []; library.loaded = true; restoreSession(); }
   });
 
   const showSides = $derived(ui.route === "home" && account.status === "signed-in" && library.columns.length > 0);
