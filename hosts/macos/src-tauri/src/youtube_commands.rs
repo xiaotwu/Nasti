@@ -144,9 +144,14 @@ impl YoutubeServices {
     }
 
     async fn require_authorized(&self, account: &mut Account) -> Result<AuthorizedAccess, String> {
-        self.authorize(account)
-            .await?
-            .ok_or_else(|| connect_required(account.oauth.configured()))
+        self.authorize(account).await?.ok_or_else(|| {
+            // A saved grant that Google no longer accepts (revoked, or unused for too long).
+            if account.oauth.has_session() {
+                crate::youtube_oauth::GRANT_EXPIRED.into()
+            } else {
+                connect_required(account.oauth.configured())
+            }
+        })
     }
 
     async fn refresh_after_write(

@@ -12,6 +12,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
+/// The interface recognises these two (in either language) and offers the fix next to them.
+pub(crate) const CLIENT_UNUSABLE: &str = "Google 登录凭据已失效，请更新 Nasti 后重新登录";
+pub(crate) const GRANT_EXPIRED: &str = "Google 授权已过期，请重新连接";
 const CONSENT_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const OAUTH_API_ORIGIN: &str = "https://oauth2.googleapis.com/";
 const PLAYLIST_SCOPE: &str = "https://www.googleapis.com/auth/youtube.force-ssl";
@@ -342,9 +345,12 @@ impl YoutubeOAuth {
         let error = response.json::<OAuthError>().await.ok();
         match error.as_ref().map(|failure| failure.error.as_str()) {
             Some("invalid_grant") if status == StatusCode::BAD_REQUEST => Ok(None),
-            Some("invalid_client" | "unauthorized_client") => {
-                Err("请检查 Google 桌面 OAuth 客户端配置".into())
+            // Google no longer accepts the app's own credentials (deleted, disabled or wrong):
+            // signing in again cannot help, only a build with working credentials can.
+            Some("invalid_client" | "unauthorized_client" | "deleted_client") => {
+                Err(CLIENT_UNUSABLE.into())
             }
+            _ if status == StatusCode::UNAUTHORIZED => Err(CLIENT_UNUSABLE.into()),
             _ => Err(format!("Google 授权请求失败（HTTP {}）", status.as_u16())),
         }
     }
@@ -1023,5 +1029,25 @@ mod tests {
             .unwrap();
         assert_eq!(requests[0].form["code"], "consent-code");
         assert_eq!(requests[1].form["refresh_token"], "first-refresh");
+    }
+
+    #[tokio::test]
+    async fn a_client_google_rejects_is_reported_as_unusable_and_keeps_the_grant() {
+        let (mut oauth, google) = mock_google(vec![
+            ("200 OK", FIRST_GRANT),
+            ("401 Unauthorized", r#"{"error":"deleted_client","error_description":"The OAuth client was deleted."}"#),
+            ("401 Unauthorized", "{}"),
+            ("400 Bad Request", r#"{"error":"invalid_grant"}"#),
+        ])
+        .await;
+        let (result, _) = connect_in_mock_browser(&mut oauth, ("code", "consent-code")).await;
+        result.unwrap();
+        oauth.invalidate_access_token();
+        assert_eq!(oauth.access_token().await.unwrap_err(), CLIENT_UNUSABLE);
+        assert_eq!(oauth.access_token().await.unwrap_err(), CLIENT_UNUSABLE);
+        assert!(oauth.has_session());
+        // A revoked grant is not an error here: the caller asks the person to connect again.
+        assert!(oauth.access_token().await.unwrap().is_none());
+        tokio::time::timeout(TEST_TIMEOUT, google).await.unwrap().unwrap();
     }
 }

@@ -2,7 +2,7 @@
   // Settings (design §7): categories on the left, every section in one column on the right.
   // Scrolling moves the gold marker; clicking a neighbouring category scrolls there in ~180 ms,
   // any other jumps straight there (and every click jumps with reduced motion).
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { boot } from "../../state/boot.svelte";
   import Icon from "../../components/Icon.svelte";
   import Segmented from "../../components/Segmented.svelte";
@@ -58,6 +58,14 @@
     void tools.check();
     if (scroller) scroller.scrollTop = remembered.scrollTop;
     return () => { if (scroller) remembered.scrollTop = scroller.scrollTop; };
+  });
+
+  // Asked to open at a section (e.g. About, from a sign-in problem's "Check for updates").
+  $effect(() => {
+    const target = ui.settingsSection;
+    if (!target || !scroller || !sections.some(section => section.id === target)) return;
+    untrack(() => go(target as SectionId));
+    ui.settingsSection = null;
   });
 
   function onScroll() {

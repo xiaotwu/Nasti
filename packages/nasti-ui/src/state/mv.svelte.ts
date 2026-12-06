@@ -11,7 +11,7 @@ import { backend } from "./backend";
 import { playback } from "./playback.svelte";
 
 export type MvPhase =
-  | "idle" | "resolving" | "none" | "offline" | "ready" | "preparing" | "playing" | "returning" | "error";
+  | "idle" | "resolving" | "none" | "unknown" | "offline" | "ready" | "preparing" | "playing" | "returning" | "error";
 
 interface Session { audio: TrackItem; resumeMs: number; wasPlaying: boolean }
 
@@ -32,11 +32,24 @@ class MusicVideo {
     this.track = track;
     if (!navigator.onLine && !track.isVaultVideoDownloaded) { this.phase = "offline"; return; }
     if (this.found.has(track.videoId)) return this.settle(track, this.found.get(track.videoId)!);
+    await this.lookUp(track);
+  }
+
+  /** Ask the host for the track's video. A failed lookup ("unknown") is not remembered. */
+  private async lookUp(track: TrackItem): Promise<void> {
     this.phase = "resolving";
-    let id: string | null = null;
-    try { id = await backend().musicVideo(track); } catch { id = null; }
+    let id: string | null;
+    try { id = await backend().musicVideo(track); } catch {
+      if (this.track?.videoId === track.videoId) this.phase = "unknown";
+      return;
+    }
     this.found.set(track.videoId, id);
     if (this.track?.videoId === track.videoId) this.settle(track, id);
+  }
+
+  /** "Search again" after a failed lookup. */
+  async retryLookup(): Promise<void> {
+    if (this.track && this.phase === "unknown") await this.lookUp(this.track);
   }
 
   private settle(track: TrackItem, id: string | null): void {

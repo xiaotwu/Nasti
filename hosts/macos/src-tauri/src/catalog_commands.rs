@@ -594,7 +594,12 @@ pub(crate) async fn catalog_find_music_video(
     if let Some(known) = state.music_videos.lock().await.get(&args.video_id) {
         return Ok(known.clone());
     }
-    let found = state.pipe.youtube_official_video(&args.title, &args.artist).await;
+    // A failed lookup is reported, not cached: the next visit to the video tab asks again.
+    let found = state
+        .pipe
+        .youtube_official_video(&args.title, &args.artist)
+        .await
+        .map_err(|error| HostError::from(error.to_string()))?;
     let mut cache = state.music_videos.lock().await;
     if cache.len() < 1024 {
         cache.insert(args.video_id, found.clone());

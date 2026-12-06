@@ -295,7 +295,7 @@ impl MediaPipe {
     }
 
     /// The official music video of a song, matched strictly (decision D8). `None` when not found.
-    pub async fn youtube_official_video(&self, title: &str, artist: &str) -> Option<String> {
+    pub async fn youtube_official_video(&self, title: &str, artist: &str) -> io::Result<Option<String>> {
         self.registry.youtube.official_video(title, artist).await
     }
 

@@ -111,9 +111,9 @@ async fn official_music_video_is_matched_strictly() {
     let root = tempfile::tempdir().unwrap();
     let vault = Arc::new(Vault::open(root.path().join("vault")).unwrap());
     let pipe = MediaPipe::start(vec![], vault).await.unwrap();
-    let queen = pipe.youtube_official_video("Bohemian Rhapsody", "Queen").await;
+    let queen = pipe.youtube_official_video("Bohemian Rhapsody", "Queen").await.unwrap();
     println!("Bohemian Rhapsody → {queen:?}");
     assert!(queen.is_some_and(|id| id.len() == 11));
-    let classical = pipe.youtube_official_video("Gymnopédie No. 1", "Erik Satie").await;
+    let classical = pipe.youtube_official_video("Gymnopédie No. 1", "Erik Satie").await.unwrap();
     println!("Gymnopédie No. 1 → {classical:?}");
 }

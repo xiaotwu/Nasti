@@ -39,6 +39,14 @@ class Ui {
   popover = $state(false);
 
 
+  /** A settings section to scroll to once the settings page shows (e.g. "about" for updates). */
+  settingsSection = $state<string | null>(null);
+
+  openSettings(section: string): void {
+    this.settingsSection = section;
+    this.go("settings");
+  }
+
   go(route: Route): void {
     this.route = route;
     this.panel = null;

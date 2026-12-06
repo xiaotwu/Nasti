@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { authFix, authProblem } from "../../state/auth-problems";
   // Search sidebar (design §4): a 3:4 glass panel on the right, archive visible behind it.
   import { onMount, tick } from "svelte";
   import { fly } from "svelte/transition";
@@ -32,6 +33,9 @@
   const show = (kind: Exclude<SearchFilter, "all">) => search.filter === "all" || search.filter === kind;
   const isPlaying = (track: TrackItem) => playback.track?.videoId === track.videoId;
   const trackKey = (track: TrackItem) => `track:${track.entryId ?? track.videoId}`;
+
+  // A Google sign-in problem gets its fix (update, or connect again) instead of "Retry".
+  const remoteProblem = $derived(search.remote.status === "error" ? authProblem(search.remote.message) : null);
 
   function message(error: string): string {
     // The host's messages arrive in the interface language (Chinese or English).
@@ -222,7 +226,12 @@
       {:else if search.remote.status === "error"}
         <div class="state">
           <p class="error">{message(search.remote.message)}</p>
-          <button type="button" class="plain" onclick={() => search.searchOnline()}><Icon name="retry" size="14px" />{t("重试", "Retry")}</button>
+          {#if remoteProblem}
+            {@const fix = authFix(remoteProblem, () => search.searchOnline())}
+            <button type="button" class="plain" onclick={fix.run}>{fix.label}</button>
+          {:else}
+            <button type="button" class="plain" onclick={() => search.searchOnline()}><Icon name="retry" size="14px" />{t("重试", "Retry")}</button>
+          {/if}
         </div>
       {:else}
         {@const results = search.remote.results}

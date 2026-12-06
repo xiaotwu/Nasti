@@ -62,12 +62,16 @@
 <div class="stage">
   <div class="viewport" bind:this={viewport} class:live={showingVideo}>
     {#if !showingVideo || ui.popover || preview}
-      <img src={poster} alt="" draggable="false" class:dim={mv.phase === "none" || mv.phase === "offline"} />
+      <img src={poster} alt="" draggable="false" class:dim={mv.phase === "none" || mv.phase === "unknown" || mv.phase === "offline"} />
     {/if}
 
     {#if mv.phase === "ready" || mv.phase === "error"}
       <button type="button" class="play" onclick={() => mv.start()}>
         <Icon name={mv.phase === "error" ? "retry" : "play"} size="16px" />{label}
+      </button>
+    {:else if mv.phase === "unknown"}
+      <button type="button" class="play" onclick={() => mv.retryLookup()}>
+        <Icon name="retry" size="16px" />{t("重新查找", "Search again")}
       </button>
     {:else if showingVideo && preview}
       <span class="badge">{t("MV 播放中 · 浏览器预览没有画面", "Music video playing · no picture in the browser preview")}</span>
@@ -77,6 +81,7 @@
   <p class="note" class:error={mv.phase === "error"} aria-live="polite">
     {#if mv.phase === "resolving"}{t("正在查找 MV…", "Looking for the music video…")}
     {:else if mv.phase === "none"}{t("此曲暂无 MV", "This track has no music video")}
+    {:else if mv.phase === "unknown"}{t("暂时查不到 MV，可以重新查找。", "The music video couldn’t be looked up. You can search again.")}
     {:else if mv.phase === "offline"}{t("离线，MV 未下载", "Offline. The music video isn’t downloaded.")}
     {:else if mv.phase === "preparing"}{t("正在准备 MV…", "Preparing the music video…")}
     {:else if mv.phase === "returning"}{t("正在恢复歌曲…", "Restoring the song…")}

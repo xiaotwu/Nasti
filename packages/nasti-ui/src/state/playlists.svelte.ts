@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { backend } from "./backend";
 import { library } from "./library.svelte";
 import { ui } from "./ui.svelte";
+import { authFix, authProblem } from "./auth-problems";
 
 /** One removed entry and where it sat, so undo can put it back (design §16). */
 interface Removed {
@@ -45,7 +46,10 @@ class Playlists {
     try {
       return await work();
     } catch (error) {
-      ui.notice(`${failure}：${reason(error)}`, "error");
+      const message = reason(error);
+      // Sign-in problems come with their fix (update Nasti, or connect again and sync).
+      const problem = authProblem(message);
+      ui.notice(`${failure}：${message}`, "error", problem ? [authFix(problem, () => void this.sync())] : undefined);
       return null;
     } finally {
       this.busy = this.busy.filter(id => id !== playlistId);

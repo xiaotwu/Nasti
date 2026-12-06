@@ -196,10 +196,17 @@ impl YoutubeHttp {
     }
 
     /// The official music video for a song (decision D8): only an OMV whose artist and title match.
-    pub(crate) async fn official_video(&self, title: &str, artist: &str) -> Option<String> {
+    /// `Ok(None)` means YouTube Music answered and has none; an error means it could not be asked
+    /// (the search is tried twice), so the answer must not be remembered as "no video".
+    pub(crate) async fn official_video(&self, title: &str, artist: &str) -> io::Result<Option<String>> {
         let query = format!("{title} {artist}");
-        let hits = self.music_search(&query, MusicSection::Videos).await?;
-        youtube_music::official_video_match(&hits, title, artist)
+        let mut hits = self.music_search(&query, MusicSection::Videos).await;
+        if hits.is_none() {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            hits = self.music_search(&query, MusicSection::Videos).await;
+        }
+        let hits = hits.ok_or_else(|| io::Error::other("暂时无法查找 MV"))?;
+        Ok(youtube_music::official_video_match(&hits, title, artist))
     }
 
     async fn search_section(
