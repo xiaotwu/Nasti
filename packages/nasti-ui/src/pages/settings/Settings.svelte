@@ -10,12 +10,14 @@
   import Switch from "../../components/Switch.svelte";
   import { language, t } from "../../i18n";
   import { playback } from "../../state/playback.svelte";
-  import { settings } from "../../state/settings.svelte";
+  import { settings, transitionRange } from "../../state/settings.svelte";
   import { shortcutActions, type ShortcutAction } from "../../state/shortcut-bindings";
   import { ui } from "../../state/ui.svelte";
   import { theme, type ThemePreference } from "../../theme/theme.svelte";
   import pkg from "../../../package.json";
   import ShortcutRow from "./ShortcutRow.svelte";
+  import Equalizer from "./Equalizer.svelte";
+  import { sound, type SoundPreset } from "../../state/sound.svelte";
   import { mib, vault } from "../../state/vault.svelte";
   import { tools } from "../../state/tools.svelte";
   import { updates } from "../../state/updates.svelte";
@@ -38,6 +40,7 @@
     "seek-backward": t("后退 5 秒", "Back 5 seconds"), "seek-forward": t("前进 5 秒", "Forward 5 seconds"),
     "volume-down": t("调低音量", "Volume down"), "volume-up": t("调高音量", "Volume up"), mute: t("静音", "Mute"),
     search: t("搜索", "Search"), overview: t("曲库总览", "Library overview"), settings: t("设置", "Settings"),
+    locate: t("定位到正在播放", "Show what’s playing"),
   };
 
   const themes: { id: ThemePreference; label: string }[] = [
@@ -123,6 +126,10 @@
     { id: "high", label: t("高", "High") }, { id: "ultra", label: t("极高", "Ultra") },
   ] as const;
   const volume = $derived(playback.snapshot.volume);
+  // Decision D20: the crossfade length on a 0–1 slider, in whole seconds.
+  const secondsSpan = transitionRange.max - transitionRange.min;
+  const transitionFraction = $derived((settings.transitionSec - transitionRange.min) / secondsSpan);
+  const toSeconds = (fraction: number) => transitionRange.min + fraction * secondsSpan;
 </script>
 
 <script module lang="ts">
@@ -218,6 +225,48 @@
         <span class="percent">{Math.round(volume * 100)}%</span>
       </div>
     </div>
+
+    <div class="row">
+      <div><strong>{t("切歌过渡", "Track transitions")}</strong><p>{t("一首播完接下一首时的声音过渡；手动切歌和暂停只做很短的淡入淡出", "How one track gives way to the next; skips and pauses only fade briefly")}</p></div>
+      <Segmented label={t("切歌过渡", "Track transitions")} value={settings.transition} onchange={value => settings.setTransition(value)}
+        options={[{ id: "off", label: t("关闭", "Off") }, { id: "fade", label: t("渐入渐出", "Fade") }, { id: "crossfade", label: t("交叉淡化", "Crossfade") }]} />
+    </div>
+    {#if settings.transition !== "off"}
+      <div class="row sub">
+        <div><strong>{t("过渡时长", "Transition length")}</strong>
+          <p>{settings.transition === "crossfade" ? t("交叉淡化时两首重叠的长度", "How long the two tracks overlap") : t("上一首淡出、下一首淡入各用的时间", "How long the fade out and the fade in each take")}</p></div>
+        <div class="volume">
+          <div class="rail"><Slider value={transitionFraction} label={t("过渡时长", "Transition length")} step={1 / secondsSpan}
+            valueText={t(`${settings.transitionSec} 秒`, `${settings.transitionSec} s`)}
+            oninput={value => settings.setTransitionSec(toSeconds(value))} oncommit={value => settings.setTransitionSec(toSeconds(value))} /></div>
+          <span class="percent">{t(`${settings.transitionSec} 秒`, `${settings.transitionSec} s`)}</span>
+        </div>
+      </div>
+    {/if}
+
+    <div class="row">
+      <div><strong>{t("音效", "Sound effect")}</strong><p>{t("对所有歌曲生效，包括离线副本和 MV", "Applies to everything played, saved copies and music videos included")}</p></div>
+      <Segmented dense label={t("音效", "Sound effect")} value={sound.preset} onchange={(value: SoundPreset) => sound.choose(value)}
+        options={[{ id: "original", label: t("原声", "Original") }, { id: "bass", label: t("低音增强", "Bass boost") },
+          { id: "vocal", label: t("人声清晰", "Clear vocals") }, { id: "bright", label: t("明亮", "Bright") },
+          { id: "wide", label: t("宽广立体声", "Wide stereo") }, { id: "night", label: t("夜间轻声", "Night") },
+          { id: "custom", label: t("自定义", "Custom") }]} />
+    </div>
+    {#if sound.preset === "custom"}
+      <div class="row sub eq-row">
+        <div><strong>{t("均衡器", "Equaliser")}</strong>
+          <p>{t("每段 ±12 dB，双击一段归零；整体偏高时会自动降一点总增益，避免爆音", "±12 dB per band, double-click a band to reset it; strong boosts lower the overall level a little to avoid clipping")}</p>
+          <Equalizer />
+          <div class="buttons eq-actions">
+            <button type="button" class="outline" onclick={() => sound.startFrom("original")}>{t("归零", "Reset")}</button>
+            {#if sound.basis}
+              {@const basis = { bass: t("低音增强", "Bass boost"), vocal: t("人声清晰", "Clear vocals"), bright: t("明亮", "Bright"), night: t("夜间轻声", "Night") }[sound.basis]}
+              <button type="button" class="outline" onclick={() => sound.basis && sound.startFrom(sound.basis)}>{t(`从「${basis}」开始`, `Start from ${basis}`)}</button>
+            {/if}
+          </div>
+        </div>
+      </div>
+    {/if}
 
     <h2 id="settings-performance">{t("性能", "Performance")}</h2>
     <div class="row">
@@ -335,5 +384,8 @@
   .mute { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; cursor: pointer; }
   .mute:hover { background: var(--hover); }
   .rail { flex: 1; }
+  .row.sub { padding-left: var(--space-4); }
+  .eq-row > div { flex-basis: 100%; }
+  .eq-actions { margin-top: var(--space-3); }
   .percent { width: 40px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 </style>

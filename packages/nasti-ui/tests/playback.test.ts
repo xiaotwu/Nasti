@@ -79,6 +79,25 @@ describe("playback", () => {
     expect(playback.snapshot.error).toContain("YouTube 请求超时");
   });
 
+  it("keeps a failed track's error when the host still reports the previous one", async () => {
+    const { host, playback, track, snapshot, settle } = await fresh();
+    const [one, two] = [track("aaaaaaaaaaa"), track("bbbbbbbbbbb")];
+    void playback.play(one, [one, two]);
+    host.loads[0].answer.resolve(snapshot(one.videoId));
+    await settle();
+    void playback.next();
+    host.loads[1].answer.reject(new Error("YouTube 视频解析失败"));
+    await settle();
+    host.playback.state.mockResolvedValueOnce(snapshot(one.videoId, { status: "paused" }));
+    await playback.sync();
+    expect(playback.snapshot).toMatchObject({ videoId: two.videoId, status: "error" });
+    // Playing it again takes over as usual.
+    void playback.toggle();
+    host.loads[2].answer.resolve(snapshot(two.videoId));
+    await settle();
+    expect(playback.snapshot).toMatchObject({ videoId: two.videoId, status: "playing" });
+  });
+
   it("moves the detail page along when it showed the playing track", async () => {
     const { host, playback, ui, track, snapshot, settle } = await fresh();
     const [one, two, three] = [track("aaaaaaaaaaa"), track("bbbbbbbbbbb"), track("ccccccccccc")];

@@ -27,6 +27,9 @@ pub(crate) struct YoutubeHttp {
 
 /// How long a new address may stay closed (403) before it opens: 12 × 0.7 s ≈ 8 s.
 const PROBE_ATTEMPTS: u32 = 12;
+/// The error a video YouTube no longer serves resolves to (removed, private, region-locked). The
+/// interface recognises this text and says so instead of offering a retry that cannot help.
+pub(crate) const VIDEO_GONE: &str = "YouTube 上已无法播放这首（已下架、设为私享或有地区限制）";
 const PROBE_INTERVAL: Duration = Duration::from_millis(700);
 /// Most stream addresses kept; the oldest-expiring are dropped first.
 const STREAM_CACHE_LIMIT: usize = 64;
@@ -306,6 +309,8 @@ impl YoutubeHttp {
         // One retry: a first extraction after a cold start or a network blip often fails once.
         let stream = match self.extract_and_probe(id, format).await {
             Ok(stream) => stream,
+            // Gone for good: asking again only makes the failure take twice as long.
+            Err(error) if error.to_string() == VIDEO_GONE => return Err(error),
             Err(_) => {
                 tokio::time::sleep(Duration::from_millis(400)).await;
                 self.extract_and_probe(id, format).await?
@@ -520,7 +525,7 @@ async fn run_extractor(
                 "1",
             ])
             .args(args)
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .kill_on_drop(true)
             .output(),
     )
@@ -534,9 +539,25 @@ async fn run_extractor(
         }
     })?;
     if !output.status.success() {
-        return Err(io::Error::other(failure));
+        let reason = if video_gone(&output.stderr) { VIDEO_GONE } else { failure };
+        return Err(io::Error::other(reason));
     }
     Ok(output.stdout)
+}
+
+/// Whether yt-dlp failed because the video itself is gone or blocked here, as opposed to a
+/// network problem or a missing format.
+fn video_gone(stderr: &[u8]) -> bool {
+    const SIGNS: &[&str] = &[
+        "Video unavailable",
+        "This video is not available",
+        "This video is private",
+        "Private video",
+        "This video has been removed",
+        "available in your country",
+    ];
+    let text = String::from_utf8_lossy(stderr);
+    SIGNS.iter().any(|sign| text.contains(sign))
 }
 
 /// Where Homebrew installs command-line tools (Apple silicon, then Intel). An app opened from
@@ -627,6 +648,16 @@ pub fn youtube_id_from_vault_key(key: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tells_a_removed_video_from_other_failures() {
+        use super::video_gone;
+        assert!(video_gone(b"ERROR: [youtube] ebTXl2QOzOc: Video unavailable. This video is not available"));
+        assert!(video_gone(b"ERROR: [youtube] x: Private video. Sign in if you've been granted access"));
+        assert!(video_gone(b"ERROR: [youtube] x: The uploader has not made this video available in your country"));
+        assert!(!video_gone(b"ERROR: [youtube] x: Requested format is not available"));
+        assert!(!video_gone(b"ERROR: Unable to download webpage: timed out"));
+    }
+
     use super::*;
 
     fn stream(expires: Option<u64>) -> YoutubeStream {

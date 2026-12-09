@@ -1,7 +1,7 @@
 use crate::host_messages::HostError;
 use crate::models::{
-    PlaybackCancelArgs, PlaybackCommitArgs, PlaybackLoadArgs, PlaybackOutputArgs, PlaybackOutputs,
-    PlaybackPlayingArgs, PlaybackPrepareArgs, PlaybackSeekArgs, PlaybackSnapshot,
+    PlaybackCancelArgs, PlaybackCommitArgs, PlaybackCrossfadeArgs, PlaybackFadeArgs, PlaybackLoadArgs,
+    PlaybackOutputArgs, PlaybackOutputs, PlaybackPlayingArgs, PlaybackPrepareArgs, PlaybackSeekArgs, PlaybackSnapshot, PlaybackSoundArgs,
     PlaybackVideoFrameArgs, PlaybackVolumeArgs, PreparedPlayback,
 };
 use tauri::{AppHandle, WebviewWindow};
@@ -24,7 +24,51 @@ pub(crate) async fn playback_set_playing(
     app: AppHandle,
     args: PlaybackPlayingArgs,
 ) -> Result<PlaybackSnapshot, HostError> {
-    native::set_playing(app, args.playing).await.map_err(HostError::from)
+    native::set_playing(app, args.playing, fade_ms(args.fade_ms))
+        .await
+        .map_err(HostError::from)
+}
+
+/// Decision D20: fades are capped (the longest setting is 12 s).
+const MAX_FADE_MS: u64 = 15_000;
+
+fn fade_ms(value: Option<u64>) -> u64 {
+    value.unwrap_or(0).min(MAX_FADE_MS)
+}
+
+/// Ten equaliser bands, 32 Hz to 16 kHz, each within ±12 dB.
+fn eq_gains(gains: &[f32]) -> Result<[f32; 10], String> {
+    let gains: [f32; 10] = gains.try_into().map_err(|_| "均衡器需要 10 个频段".to_owned())?;
+    if gains.iter().any(|gain| !gain.is_finite()) {
+        return Err("均衡器数值无效".into());
+    }
+    Ok(gains.map(|gain| gain.clamp(-12.0, 12.0)))
+}
+
+#[tauri::command]
+pub(crate) async fn playback_fade(
+    app: AppHandle,
+    args: PlaybackFadeArgs,
+) -> Result<PlaybackSnapshot, HostError> {
+    native::fade(app, args.gain, fade_ms(Some(args.duration_ms)))
+        .await
+        .map_err(HostError::from)
+}
+
+#[tauri::command]
+pub(crate) async fn playback_crossfade(
+    app: AppHandle,
+    args: PlaybackCrossfadeArgs,
+) -> Result<PlaybackSnapshot, HostError> {
+    native::crossfade(app, args.switch_id, fade_ms(Some(args.duration_ms)))
+        .await
+        .map_err(HostError::from)
+}
+
+/// Decision D21: the sound effects every item plays through (equaliser, wider stereo, night mode).
+#[tauri::command]
+pub(crate) async fn playback_set_sound(args: PlaybackSoundArgs) -> Result<(), HostError> {
+    native::set_sound(&args.gains, args.widen, args.night).map_err(HostError::from)
 }
 
 #[tauri::command]
@@ -153,9 +197,13 @@ mod native {
             is_video: bool,
             position_ms: u64,
             autoplay: bool,
+            fade_in_ms: u64,
             source: NativePlaybackSource,
         );
-        fn nasti_native_set_playing(playing: bool);
+        fn nasti_native_set_playing(playing: bool, fade_ms: u64);
+        fn nasti_native_fade(gain: f32, duration_ms: u64);
+        fn NastiSetSound(gains: *const f32, widen: bool, night: bool);
+        fn nasti_native_crossfade_preparation(duration_ms: u64) -> bool;
         fn nasti_native_prepare(
             url: *const c_char,
             audio_url: *const c_char,
@@ -241,10 +289,13 @@ mod native {
         args: PlaybackLoadArgs,
     ) -> Result<PlaybackSnapshot, String> {
         let revision = LOAD_REVISION.fetch_add(1, Ordering::Relaxed) + 1;
-        // Stop the previous item straight away, so a skip is heard at once even while the new
-        // stream is still being resolved. Best effort: nothing may be loaded yet.
-        let _ = on_main(app.clone(), || {
-            unsafe { nasti_native_set_playing(false) };
+        // Stop the previous item straight away (or fade it out, decision D20), so a skip is heard
+        // at once even while the new stream is still being resolved. Best effort: nothing may be
+        // loaded yet. The new item starts only once the fade has finished.
+        let fade_out = super::fade_ms(args.fade_out_ms);
+        let faded = tokio::time::Instant::now() + Duration::from_millis(fade_out);
+        let _ = on_main(app.clone(), move || {
+            unsafe { nasti_native_set_playing(false, fade_out) };
             Ok(())
         })
         .await;
@@ -267,6 +318,8 @@ mod native {
         let identifier = CString::new(args.video_id).map_err(|_| "曲目标识无效".to_owned())?;
         let title = media_label(args.title);
         let artist = media_label(args.artist);
+        let fade_in = super::fade_ms(args.fade_in_ms);
+        tokio::time::sleep_until(faded).await;
         on_main(app, move || {
             if LOAD_REVISION.load(Ordering::Relaxed) != revision {
                 return Err("已切换到另一首曲目".into());
@@ -286,6 +339,7 @@ mod native {
                     args.mode == MediaMode::Video,
                     args.position_ms.unwrap_or(0),
                     args.autoplay.unwrap_or(false),
+                    fade_in,
                     NativePlaybackSource::transfer(source),
                 );
             }
@@ -441,6 +495,56 @@ mod native {
         result
     }
 
+    /// Decision D20: start the prepared audio item over the current one, crossfading the two.
+    pub(super) async fn crossfade(
+        app: AppHandle,
+        id: u64,
+        duration_ms: u64,
+    ) -> Result<PlaybackSnapshot, String> {
+        let result = async {
+            wait_until_ready(app.clone(), id).await?;
+            on_main(app.clone(), move || {
+                check_preparation(id)?;
+                PREPARATION
+                    .compare_exchange(id, 0, Ordering::AcqRel, Ordering::Acquire)
+                    .map_err(|_| "媒体切换已取消".to_owned())?;
+                if !unsafe { nasti_native_crossfade_preparation(duration_ms) } {
+                    unsafe { nasti_native_cancel_preparation() };
+                    return Err("媒体还未就绪".into());
+                }
+                snapshot()
+            })
+            .await
+        }
+        .await;
+        if result.is_err() {
+            let _ = cancel_preparation(app, id).await;
+        }
+        result
+    }
+
+    pub(super) async fn fade(
+        app: AppHandle,
+        gain: f32,
+        duration_ms: u64,
+    ) -> Result<PlaybackSnapshot, String> {
+        if !gain.is_finite() {
+            return Err("音量值无效".into());
+        }
+        on_main(app, move || {
+            unsafe { nasti_native_fade(gain.clamp(0.0, 1.0), duration_ms) };
+            snapshot()
+        })
+        .await
+    }
+
+    /// Thread-safe on the native side (the audio taps read atomics), so no main-thread hop.
+    pub(super) fn set_sound(gains: &[f32], widen: bool, night: bool) -> Result<(), String> {
+        let gains: [f32; 10] = super::eq_gains(gains)?;
+        unsafe { NastiSetSound(gains.as_ptr(), widen, night) };
+        Ok(())
+    }
+
     pub(super) async fn cancel_preparation(app: AppHandle, id: u64) -> Result<(), String> {
         on_main(app, move || {
             if PREPARATION
@@ -461,9 +565,10 @@ mod native {
     pub(super) async fn set_playing(
         app: AppHandle,
         playing: bool,
+        fade_ms: u64,
     ) -> Result<PlaybackSnapshot, String> {
         on_main(app, move || {
-            unsafe { nasti_native_set_playing(playing) };
+            unsafe { nasti_native_set_playing(playing, fade_ms) };
             snapshot()
         })
         .await
@@ -624,7 +729,27 @@ mod native {
         Ok(())
     }
 
-    pub(super) async fn set_playing(_: AppHandle, _: bool) -> Result<PlaybackSnapshot, String> {
+    pub(super) async fn set_playing(
+        _: AppHandle,
+        _: bool,
+        _: u64,
+    ) -> Result<PlaybackSnapshot, String> {
+        Err(UNAVAILABLE.into())
+    }
+
+    pub(super) fn set_sound(gains: &[f32], _: bool, _: bool) -> Result<(), String> {
+        super::eq_gains(gains).map(|_| ())
+    }
+
+    pub(super) async fn fade(_: AppHandle, _: f32, _: u64) -> Result<PlaybackSnapshot, String> {
+        Err(UNAVAILABLE.into())
+    }
+
+    pub(super) async fn crossfade(
+        _: AppHandle,
+        _: u64,
+        _: u64,
+    ) -> Result<PlaybackSnapshot, String> {
         Err(UNAVAILABLE.into())
     }
 

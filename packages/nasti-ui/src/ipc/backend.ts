@@ -71,9 +71,17 @@ export interface Backend {
   playback: {
     /** Whether yt-dlp and deno, which YouTube playback needs, are installed. */
     tools(): Promise<MediaToolsStatus>;
-    load(args: { videoId: string; title?: string; artist?: string; positionMs?: number; autoplay?: boolean }): Promise<PlaybackSnapshot>;
+    /** Decision D20: `fadeOutMs` fades the current item before the new one starts, `fadeInMs` the new one in. */
+    load(args: { videoId: string; title?: string; artist?: string; positionMs?: number; autoplay?: boolean; fadeOutMs?: number; fadeInMs?: number }): Promise<PlaybackSnapshot>;
     state(): Promise<PlaybackSnapshot>;
-    setPlaying(playing: boolean): Promise<PlaybackSnapshot>;
+    /** `fadeMs`: fade out before pausing, or in after resuming. */
+    setPlaying(playing: boolean, fadeMs?: number): Promise<PlaybackSnapshot>;
+    /** Ramp the current item to `gain` (0–1 of the volume) over `durationMs`: an end-of-track fade. */
+    fade(gain: number, durationMs: number): Promise<PlaybackSnapshot>;
+    /** Start the prepared audio item over the current one, crossfading the two. */
+    crossfade(switchId: number, durationMs: number): Promise<PlaybackSnapshot>;
+    /** Decision D21: sound effects for everything played. `gains`: ten bands in dB (32 Hz … 16 kHz). */
+    setSound(sound: { gains: number[]; widen: boolean; night: boolean }): Promise<void>;
     seek(positionMs: number): Promise<PlaybackSnapshot>;
     setVolume(volume: number): Promise<PlaybackSnapshot>;
     /** Media switch (audio ⇄ music video): prepare off-screen, then commit to swap. */

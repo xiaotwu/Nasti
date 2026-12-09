@@ -141,9 +141,16 @@ export interface PlaybackOutputs {
 }
 
 export interface PlaybackController {
-  playback_load(args: { videoId: string; mode: MediaMode; positionMs?: number; autoplay?: boolean; title?: string; artist?: string }): Promise<PlaybackSnapshot>;
+  /** `fadeOutMs` fades the current item before the new one starts; `fadeInMs` fades the new one in (decision D20). */
+  playback_load(args: { videoId: string; mode: MediaMode; positionMs?: number; autoplay?: boolean; title?: string; artist?: string; fadeOutMs?: number; fadeInMs?: number }): Promise<PlaybackSnapshot>;
   playback_get_state(): Promise<PlaybackSnapshot>;
-  playback_set_playing(args: { playing: boolean }): Promise<PlaybackSnapshot>;
+  playback_set_playing(args: { playing: boolean; fadeMs?: number }): Promise<PlaybackSnapshot>;
+  /** Ramp the current item's level (0–1 of the set volume) over `durationMs`: an end-of-track fade. */
+  playback_fade(args: { gain: number; durationMs: number }): Promise<PlaybackSnapshot>;
+  /** Start a prepared audio item over the current one, fading one in and the other out (D20). */
+  playback_crossfade(args: { switchId: number; durationMs: number }): Promise<PlaybackSnapshot>;
+  /** Sound effects for everything played (D21): ten equaliser bands in dB (32 Hz … 16 kHz, ±12), wider stereo, night mode. */
+  playback_set_sound(args: { gains: number[]; widen: boolean; night: boolean }): Promise<void>;
   playback_seek(args: { positionMs: number }): Promise<PlaybackSnapshot>;
   playback_set_volume(args: { volume: number }): Promise<PlaybackSnapshot>;
   playback_set_video_frame(args: { frame: PlaybackVideoFrame | null }): Promise<void>;

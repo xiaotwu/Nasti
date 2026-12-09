@@ -60,6 +60,9 @@
   const failed = $derived(playback.snapshot.status === "error");
   $effect(() => { if (failed) void tools.check(); });
   const needsTools = $derived(failed && (!tools.ready || (playback.snapshot.error ?? "").includes("yt-dlp")));
+  // The host's text for a video YouTube no longer serves: a retry cannot help, so don't offer one.
+  // It arrives in the interface's language.
+  const gone = $derived(failed && /YouTube 上已无法播放|no longer playable on YouTube/.test(playback.snapshot.error ?? ""));
   const artist = $derived(track?.artists.map(a => a.name).join(", ") ?? "");
   const time = (ms: number) => {
     const s = Math.max(0, Math.round(ms / 1000));
@@ -106,8 +109,9 @@
       <button type="button" class="meta" onclick={() => openDetail()} title={t("打开播放详情", "Open now playing")}>
         <span class="title">{track.title}</span>
         {#if playback.snapshot.status === "error"}
-          <span class="artist error">{needsTools
+          <span class="artist error" title={gone ? t("已下架、设为私享或有地区限制", "Removed, private or blocked in your region") : undefined}>{needsTools
             ? t("需要安装 yt-dlp，见设置 → 关于", "Needs yt-dlp — see Settings → About")
+            : gone ? t("YouTube 上已无法播放这首", "No longer playable on YouTube")
             : t("无法播放这首歌，点播放键重试", "Couldn’t play this track. Press play to retry.")}</span>
         {:else}
           <span class="artist">{artist}</span>

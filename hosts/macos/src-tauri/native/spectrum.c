@@ -1,4 +1,5 @@
 #include "spectrum.h"
+#include "sound.h"
 
 #include <Accelerate/Accelerate.h>
 #include <math.h>
@@ -30,6 +31,7 @@ typedef struct {
     BinRange ranges[3 + NASTI_SPECTRUM_BANDS];
     _Atomic unsigned sequence;
     _Atomic float output[FEATURE_COUNT];
+    NastiSoundState sound;
 } SpectrumTap;
 
 static BinRange bins(double sampleRate, double low, double high) {
@@ -79,6 +81,7 @@ static void prepareTap(MTAudioProcessingTapRef tap, CMItemCount maxFrames,
         return;
     }
     double rate = format->mSampleRate;
+    NastiSoundPrepare(&state->sound, rate);
     state->ranges[0] = bins(rate, 20, 80);
     state->ranges[1] = bins(rate, 250, 2000);
     state->ranges[2] = bins(rate, 4000, 16000);
@@ -156,6 +159,8 @@ static void processTap(MTAudioProcessingTapRef tap, CMItemCount frames,
     if (*flagsOut & kMTAudioProcessingTapFlag_StartOfStream) {
         state->filled = 0;
     }
+    // Decision D21: sound effects first, so the visualiser shows what is heard.
+    NastiSoundProcess(&state->sound, buffers, (size_t)*framesOut);
     for (size_t frame = 0; frame < (size_t)*framesOut; ++frame) {
         state->input[state->filled++] = monoSample(buffers, frame);
         if (state->filled == FFT_SIZE) {

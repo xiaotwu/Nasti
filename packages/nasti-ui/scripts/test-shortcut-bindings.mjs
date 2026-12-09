@@ -42,4 +42,12 @@ assert.equal(shortcutAction(readback, "Meta+J"), "settings");
 assert.equal(loadShortcutBindings('{"next":"V","mute":"Meta+Q"}').next, null);
 assert.equal(loadShortcutBindings('{"next":"V","mute":"Meta+Q"}').mute, "M");
 
+// "locate" (L) arrived after bindings were saved: a key you chose for something else keeps it.
+const beforeLocate = { ...defaultShortcuts, next: "L" };
+delete beforeLocate.locate;
+assert.equal(loadShortcutBindings(JSON.stringify(beforeLocate)).next, "L");
+assert.equal(loadShortcutBindings(JSON.stringify(beforeLocate)).locate, null);
+assert.equal(loadShortcutBindings(JSON.stringify({ mute: "N" })).locate, "L");
+assert.equal(shortcutAction(defaultShortcuts, "L"), "locate");
+
 console.log("[OK] Shortcuts preserve defaults, reserve system/text keys, reject collisions, and persist reassigned bindings.");

@@ -6,7 +6,7 @@
   // Editing (design §16, step 7b): a row's "⋯" removes one entry after an inline confirm;
   // "管理" picks several; either way undo is offered at the bottom right. The header menu
   // renames, deletes, unsubscribes or syncs; "+" by the heading creates a playlist.
-  import { tick, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import Icon from "../../components/Icon.svelte";
   import IconButton from "../../components/IconButton.svelte";
@@ -17,9 +17,11 @@
   import { account } from "../../state/account.svelte";
   import { focusArchive } from "../../state/archive";
   import { library } from "../../state/library.svelte";
+  import { registerOverview, type LibraryPlace } from "../../state/locate.svelte";
   import { playback } from "../../state/playback.svelte";
   import { playlists } from "../../state/playlists.svelte";
   import { progressiveCount } from "../../state/progressive.svelte";
+  import { settings } from "../../state/settings.svelte";
   import { ui } from "../../state/ui.svelte";
 
   // The playlist shown on the right, by ID so edits that reorder the columns keep it; starts at
@@ -39,7 +41,9 @@
 
   const key = (track: TrackItem) => track.entryId ?? track.videoId;
   // Hundreds of tracks are built over a few frames instead of stalling one.
-  const shown = progressiveCount(() => current?.playlistId ?? "", () => current?.tracks.length ?? 0);
+  // A row asked for by "show what's playing" (D19) is built at once, however far down.
+  let reveal = $state(-1);
+  const shown = progressiveCount(() => current?.playlistId ?? "", () => current?.tracks.length ?? 0, () => reveal + 1);
   const isPlaying = (track: TrackItem) => Boolean(playback.track && key(playback.track) === key(track));
 
   const totalTime = $derived.by(() => {
@@ -83,6 +87,34 @@
     chosenId = library.columns[index]?.playlistId ?? null;
     selected = null;
     resetEditing();
+  }
+
+  // Decision D19: the playing track's cover (app/Locator) selects its row here.
+  let trackList = $state<HTMLElement>();
+  onDestroy(registerOverview({
+    showing: (place: LibraryPlace) => {
+      const track = current?.tracks[place.index];
+      return chosen === place.column && Boolean(track) && selected === key(track!);
+    },
+    show: (place: LibraryPlace) => void showPlace(place),
+  }));
+
+  async function showPlace(place: LibraryPlace) {
+    const column = library.columns[place.column];
+    const track = column?.tracks[place.index];
+    if (!column || !track) return;
+    reveal = place.index;
+    if (column.playlistId !== current?.playlistId) choose(place.column);
+    else resetEditing();
+    selected = key(track);
+    await tick();
+    // The row exists once its playlist's first frame is built.
+    for (let frame = 0; frame < 30; frame++) {
+      const row = trackList?.querySelector<HTMLElement>(`li[data-index="${place.index}"]`);
+      if (row) { row.scrollIntoView({ block: "center", behavior: settings.reducedMotion ? "auto" : "smooth" }); break; }
+      await new Promise(requestAnimationFrame);
+    }
+    reveal = -1;
   }
 
   /** Design §5: back to home, on this playlist's cassette (the playlist that asked, for duplicates). */
@@ -262,10 +294,10 @@
         {#if !current.tracks.length}
           <p class="state">{t("该歌单暂无曲目", "This playlist has no tracks")}</p>
         {:else}
-          <ol class:managing>
+          <ol class:managing bind:this={trackList}>
             {#each current.tracks.slice(0, shown.value) as track, index (key(track) + ":" + index)}
               {@const entry = track.entryId ?? ""}
-              <li>
+              <li data-index={index}>
                 {#if managing}
                   <label class="pick">
                     <input type="checkbox" checked={picked.includes(entry)} onchange={() => togglePick(entry)}

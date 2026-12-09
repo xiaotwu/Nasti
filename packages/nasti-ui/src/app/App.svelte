@@ -4,6 +4,7 @@
   import { t } from "../i18n";
   import { account } from "../state/account.svelte";
   import { setBackend } from "../state/backend";
+  import { sound } from "../state/sound.svelte";
   import { library } from "../state/library.svelte";
   import { playlists } from "../state/playlists.svelte";
   import { playback } from "../state/playback.svelte";
@@ -21,6 +22,7 @@
   import Player from "./Player.svelte";
   import PlaylistInfo from "./PlaylistInfo.svelte";
   import ArchiveNav from "./ArchiveNav.svelte";
+  import Locator from "./Locator.svelte";
   import PreviewToolbar from "./PreviewToolbar.svelte";
   import SceneHost from "./SceneHost.svelte";
   import SearchPanel from "../pages/search/SearchPanel.svelte";
@@ -34,6 +36,7 @@
   import { settings } from "../state/settings.svelte";
   import { readShortcut, shortcutAction } from "../state/shortcut-bindings";
   import { stepArchive } from "../state/archive";
+  import { locator } from "../state/locate.svelte";
   import { back, openDetail, playSelected } from "./actions";
 
   let ready = $state(false);
@@ -63,6 +66,7 @@
     void vault.refresh();
     // Decision D17: volume and output device from the last session, then the host's state.
     void playback.restoreVolume().then(() => playback.sync());
+    void sound.apply(); // Decision D21: the sound effect from the last session.
     const output = localStorage.getItem("nasti.output");
     // A device that is not connected now falls back to following the system; the choice is kept.
     if (output) void backend.playback.setOutput(output).catch(() => {});
@@ -130,6 +134,7 @@
       case "search": ui.toggle("search"); break;
       case "overview": ui.go(ui.route === "overview" ? "home" : "overview"); break;
       case "settings": ui.go(ui.route === "settings" ? "home" : "settings"); break;
+      case "locate": locator.go(); break;
     }
   }
 </script>
@@ -167,7 +172,11 @@
     <footer class="bottom" class:with-sides={showSides} class:away={ui.route === "viewer"}>
       <div class="side left">{#if showSides}<PlaylistInfo />{/if}</div>
       <div class="centre"><Player /></div>
-      <div class="side right">{#if showSides}<ArchiveNav />{/if}</div>
+      <div class="side right">
+        {#if showSides}<ArchiveNav />{#if ui.route === "home"}<div class="locate above"><Locator /></div>{/if}{/if}
+      </div>
+      <!-- The overview has no archive navigation: the cover sits in the player's row instead. -->
+      {#if ui.route === "overview"}<div class="locate beside"><Locator /></div>{/if}
     </footer>
 
     {#if ui.panel === "search"}<SearchPanel />{/if}
@@ -204,7 +213,11 @@
   }
   .bottom > * { pointer-events: auto; min-width: 0; }
   .side { height: var(--player-height); display: flex; align-items: center; }
-  .side.right { justify-content: flex-end; }
+  .side.right { justify-content: flex-end; position: relative; }
+  /* Decision D19: above the archive navigation on home; level with the player on the overview. */
+  .locate { position: absolute; right: 0; }
+  .locate.above { bottom: calc(100% + 12px); }
+  .locate.beside { right: var(--shell-pad); bottom: calc(22px + (var(--player-height) - 42px) / 2); }
   .side.right :global(.nav) { width: 100%; max-width: 320px; }
   .centre { display: flex; justify-content: center; width: var(--player-width); }
   /* No playlist info / archive navigation beside it: one centred column, so a narrow window can

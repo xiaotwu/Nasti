@@ -85,6 +85,9 @@ static NSDictionary *spectrumDictionary(MTAudioProcessingTapRef tap) {
 - (void)loadURL:(NSURL *)url companion:(NSURL *)companion identifier:(NSString *)identifier video:(BOOL)video
      positionMs:(uint64_t)position playbackRequested:(BOOL)requested source:(NastiPlaybackSource)source;
 - (void)setPlaybackRequested:(BOOL)requested;
+- (void)setPlaybackRequested:(BOOL)requested fade:(NSTimeInterval)seconds;
+- (void)fadeGainTo:(float)target over:(NSTimeInterval)seconds then:(dispatch_block_t)done;
+- (float)userVolume;
 - (void)startAlignedAtMilliseconds:(uint64_t)position;
 - (void)seekMilliseconds:(uint64_t)position;
 - (void)setVolume:(float)volume;
@@ -121,6 +124,14 @@ static void *itemStatusContext = &itemStatusContext;
     BOOL _positionPending;
     BOOL _itemReady;
     BOOL _ended;
+    /// Decision D20: the volume you set, times a fade gain that ramps for transitions.
+    float _userVolume;
+    float _gain;
+    dispatch_source_t _fadeTimer;
+    /// Fade in over this long the next time playback actually starts.
+    NSTimeInterval _pendingFadeIn;
+    /// Fading out before a pause: reported as paused, still audible until the fade ends.
+    BOOL _pausing;
 }
 
 - (instancetype)init {
@@ -129,12 +140,70 @@ static void *itemStatusContext = &itemStatusContext;
         _player = [[AVPlayer alloc] init];
         _player.automaticallyWaitsToMinimizeStalling = NO;
         _player.actionAtItemEnd = AVPlayerActionAtItemEndPause;
+        _userVolume = 1.0f;
+        _gain = 1.0f;
     }
     return self;
 }
 
+- (void)applyVolume {
+    _player.volume = fmaxf(0.0f, fminf(1.0f, _userVolume * _gain));
+}
+
+- (float)userVolume {
+    return _userVolume;
+}
+
+- (void)cancelFade {
+    if (_fadeTimer) {
+        dispatch_source_cancel(_fadeTimer);
+        _fadeTimer = nil;
+    }
+}
+
+/// Ramp the fade gain to `target`. Equal-power: a rise follows sin and a fall cos, so two
+/// overlapping tracks keep their combined loudness. `done` runs only if the ramp completes.
+- (void)fadeGainTo:(float)target over:(NSTimeInterval)seconds then:(dispatch_block_t)done {
+    [self cancelFade];
+    target = fmaxf(0.0f, fminf(1.0f, target));
+    float from = _gain;
+    if (seconds <= 0.001 || fabsf(from - target) < 0.001f) {
+        _gain = target;
+        [self applyVolume];
+        if (done) done();
+        return;
+    }
+    CFTimeInterval start = CACurrentMediaTime();
+    dispatch_source_t timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    _fadeTimer = timer;
+    dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, NSEC_PER_SEC / 60, NSEC_PER_MSEC);
+    __weak NastiPlayerController *weakSelf = self;
+    dispatch_source_set_event_handler(timer, ^{
+        NastiPlayerController *player = weakSelf;
+        if (!player || player->_fadeTimer != timer) {
+            dispatch_source_cancel(timer);
+            return;
+        }
+        double t = fmin(1.0, (CACurrentMediaTime() - start) / seconds);
+        double shape = target > from ? sin(t * M_PI_2) : 1.0 - cos(t * M_PI_2);
+        player->_gain = (float)(from + (target - from) * shape);
+        [player applyVolume];
+        if (t >= 1.0) {
+            dispatch_source_cancel(timer);
+            player->_fadeTimer = nil;
+            if (done) done();
+        }
+    });
+    dispatch_resume(timer);
+}
+
 - (void)replaceCurrentAsset {
     _seekRevision += 1;
+    [self cancelFade];
+    _pausing = NO;
+    _pendingFadeIn = 0;
+    _gain = 1.0f;
+    [self applyVolume];
     [_asset cancelLoading];
     [_companion cancelLoading];
     [_player pause];
@@ -259,6 +328,10 @@ static void *itemStatusContext = &itemStatusContext;
 
 - (void)attachItem:(AVPlayerItem *)item audioTrack:(AVAssetTrack *)track {
     _item = item;
+    // Decision D21: YouTube music is stereo, and an audio-only item spatializes multichannel only
+    // by default. Allowing stereo lets Control Center's Spatial Audio (fixed or head tracked, on
+    // AirPods and other supported headphones) apply to Nasti; whether it is on stays the listener's call.
+    item.allowedAudioSpatializationFormats = AVAudioSpatializationFormatMonoStereoAndMultichannel;
     if (track) {
         _tap = NastiCreateSpectrumTap();
         if (_tap) {
@@ -333,18 +406,59 @@ static void *itemStatusContext = &itemStatusContext;
 
 - (void)applyPlaybackIntent {
     if (_itemReady && !_positionPending && !_playbackError && _wantsPlaying) {
+        if (_pendingFadeIn > 0) {
+            NSTimeInterval seconds = _pendingFadeIn;
+            _pendingFadeIn = 0;
+            [self cancelFade];
+            _gain = 0.0f;
+            [self applyVolume];
+            [_player play];
+            [self fadeGainTo:1.0f over:seconds then:nil];
+            return;
+        }
+        // Full level unless a ramp is under way (an end-of-track fade, a crossfade).
+        if (!_fadeTimer && _gain < 1.0f) {
+            _gain = 1.0f;
+            [self applyVolume];
+        }
         [_player play];
-    } else {
+    } else if (!_pausing) {
         [_player pause];
     }
 }
 
 - (void)setPlaybackRequested:(BOOL)requested {
+    [self setPlaybackRequested:requested fade:0];
+}
+
+/// Pause after fading out, or start with a fade in, over `seconds` (0 = at once).
+- (void)setPlaybackRequested:(BOOL)requested fade:(NSTimeInterval)seconds {
     if (!_identifier || _playbackError) {
         return;
     }
+    BOOL audible = _itemReady && _player.timeControlStatus != AVPlayerTimeControlStatusPaused;
+    BOOL wasPausing = _pausing;
     _wantsPlaying = requested;
     _transportUsed = YES;
+    _pausing = NO;
+    if (!requested && seconds > 0 && audible) {
+        _pausing = YES;
+        __weak NastiPlayerController *weakSelf = self;
+        [self fadeGainTo:0.0f over:seconds then:^{
+            NastiPlayerController *player = weakSelf;
+            if (!player || !player->_pausing) return;
+            player->_pausing = NO;
+            [player applyPlaybackIntent];
+        }];
+        return;
+    }
+    if (requested && wasPausing) {
+        // Resumed while still fading out: it never stopped, so come back up from here.
+        [self fadeGainTo:1.0f over:seconds then:nil];
+        return;
+    }
+    [self cancelFade];
+    _pendingFadeIn = requested ? seconds : 0;
     if (_ended && requested) {
         [self seekMilliseconds:0];
     } else {
@@ -361,6 +475,7 @@ static void *itemStatusContext = &itemStatusContext;
 }
 
 - (void)seekMilliseconds:(uint64_t)position {
+    if (!_pausing) [self cancelFade];
     _seekRetries = 3;
     [self startSeekTo:position];
 }
@@ -405,7 +520,8 @@ static void *itemStatusContext = &itemStatusContext;
 }
 
 - (void)setVolume:(float)volume {
-    _player.volume = fmaxf(0.0f, fminf(1.0f, volume));
+    _userVolume = fmaxf(0.0f, fminf(1.0f, volume));
+    [self applyVolume];
 }
 
 - (void)setAudioOutputUID:(NSString *)identifier {
@@ -466,6 +582,9 @@ static void *itemStatusContext = &itemStatusContext;
     if (!_itemReady || _positionPending) {
         return @"loading";
     }
+    if (_pausing) {
+        return @"paused";
+    }
     switch (_player.timeControlStatus) {
         case AVPlayerTimeControlStatusPlaying:
             return @"playing";
@@ -489,13 +608,14 @@ static void *itemStatusContext = &itemStatusContext;
         @"status": status,
         @"positionMs": @(position),
         @"durationMs": @(duration),
-        @"volume": @(_player.volume),
+        @"volume": @(_userVolume),
         @"error": _playbackError ?: (id)NSNull.null,
         @"spectrum": [status isEqualToString:@"playing"] ? spectrumDictionary(_tap) ?: (id)NSNull.null : (id)NSNull.null
     };
 }
 
 - (void)shutdown {
+    [self cancelFade];
     [self replaceCurrentAsset];
     [self clearVideoFrame];
 }
@@ -505,8 +625,15 @@ static void *itemStatusContext = &itemStatusContext;
 static NastiPlayerController *controller;
 static NastiPlayerController *candidate;
 static NastiPlayerController *parkedAudio;
+/// Decision D20: the track a crossfade is leaving, fading out under the new current one.
+static NastiPlayerController *outgoing;
 static NSString *selectedOutput;
 static AudioObjectPropertyListenerBlock outputListener;
+
+static void dropOutgoing(void) {
+    [outgoing shutdown];
+    outgoing = nil;
+}
 
 static NastiPlayerController *currentController(void) {
     if (!controller) {
@@ -559,6 +686,7 @@ static MPRemoteCommandHandlerStatus requestTransport(BOOL playing, BOOL toggle) 
     dispatch_async(dispatch_get_main_queue(), ^{
         NSDictionary *snapshot = [controller snapshot];
         if (snapshot && snapshot[@"videoId"] != NSNull.null) {
+            dropOutgoing();
             BOOL requested = toggle ? ![snapshot[@"status"] isEqual:@"playing"] : playing;
             [controller setPlaybackRequested:requested];
             publishNowPlaying();
@@ -608,6 +736,7 @@ static void installMediaCommands(void) {
             if (!isfinite(seconds) || seconds < 0 || seconds >= (double)INT64_MAX / 1000)
                 return MPRemoteCommandHandlerStatusCommandFailed;
             dispatch_async(dispatch_get_main_queue(), ^{
+                dropOutgoing();
                 [controller seekMilliseconds:(uint64_t)llround(seconds * 1000)];
                 publishNowPlaying();
             });
@@ -649,6 +778,7 @@ static void applyOutput(NSString *identifier) {
     [controller setAudioOutputUID:selectedOutput];
     [candidate setAudioOutputUID:selectedOutput];
     [parkedAudio setAudioOutputUID:selectedOutput];
+    [outgoing setAudioOutputUID:selectedOutput];
 }
 
 static BOOL containsOutput(NSArray<NSDictionary<NSString *, NSString *> *> *outputs, NSString *identifier) {
@@ -678,8 +808,9 @@ static void observeOutputDevices(void) {
 }
 
 void nasti_native_load(const char *url, const char *audio_url, const char *video_id, const char *title, const char *artist, bool is_video,
-                       uint64_t position_ms, bool autoplay, NastiPlaybackSource source) {
+                       uint64_t position_ms, bool autoplay, uint64_t fade_in_ms, NastiPlaybackSource source) {
     @autoreleasepool {
+        dropOutgoing();
         [parkedAudio shutdown];
         parkedAudio = nil;
         NSString *urlString = [NSString stringWithUTF8String:url];
@@ -690,6 +821,7 @@ void nasti_native_load(const char *url, const char *audio_url, const char *video
                            companion:audio_url ? [NSURL URLWithString:[NSString stringWithUTF8String:audio_url]] : nil
                           identifier:[NSString stringWithUTF8String:video_id]
                                video:is_video positionMs:position_ms playbackRequested:autoplay source:source];
+        if (autoplay && fade_in_ms > 0) [currentController() setPlaybackRequested:YES fade:fade_in_ms / 1000.0];
         publishNowPlaying();
     }
 }
@@ -729,6 +861,7 @@ bool nasti_native_commit_preparation(bool autoplay, bool align_time, uint64_t po
     if (!restoring && ![prepared[@"status"] isEqualToString:@"ready"]) {
         return false;
     }
+    dropOutgoing();
     NSDictionary *previous = [currentController() snapshot];
     float volume = [previous[@"volume"] floatValue];
     BOOL enteringVideo = [prepared[@"mode"] isEqual:@"video"] && [previous[@"mode"] isEqual:@"audio"]
@@ -768,18 +901,49 @@ void nasti_native_cancel_preparation(void) {
     candidate = nil;
 }
 
-void nasti_native_set_playing(bool playing) {
-    [currentController() setPlaybackRequested:playing];
+void nasti_native_set_playing(bool playing, uint64_t fade_ms) {
+    dropOutgoing();
+    [currentController() setPlaybackRequested:playing fade:fade_ms / 1000.0];
     publishNowPlaying();
 }
 
 void nasti_native_seek(uint64_t position_ms) {
+    dropOutgoing();
     [currentController() seekMilliseconds:position_ms];
     publishNowPlaying();
 }
 
 void nasti_native_set_volume(float volume) {
     [currentController() setVolume:volume];
+    [outgoing setVolume:volume];
+}
+
+void nasti_native_fade(float gain, uint64_t duration_ms) {
+    [controller fadeGainTo:gain over:duration_ms / 1000.0 then:nil];
+}
+
+bool nasti_native_crossfade_preparation(uint64_t duration_ms) {
+    NSDictionary *prepared = [candidate snapshot];
+    if (!candidate || candidate == parkedAudio || !controller || ![prepared[@"status"] isEqualToString:@"ready"]
+        || ![prepared[@"mode"] isEqual:@"audio"]) {
+        return false;
+    }
+    NSTimeInterval seconds = duration_ms / 1000.0;
+    dropOutgoing();
+    [parkedAudio shutdown];
+    parkedAudio = nil;
+    NastiPlayerController *leaving = controller;
+    controller = candidate;
+    candidate = nil;
+    [controller setVolume:[leaving userVolume]];
+    [controller setPlaybackRequested:YES fade:seconds];
+    outgoing = leaving;
+    [leaving fadeGainTo:0.0f over:seconds then:^{
+        if (outgoing == leaving) dropOutgoing();
+    }];
+    installMediaCommands();
+    publishNowPlaying();
+    return true;
 }
 
 bool nasti_native_set_output(const char *identifier) {
@@ -854,6 +1018,7 @@ void nasti_native_shutdown(void) {
         return;
     }
     nasti_native_cancel_preparation();
+    dropOutgoing();
     [controller shutdown];
     [parkedAudio shutdown];
     parkedAudio = nil;

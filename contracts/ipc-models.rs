@@ -168,6 +168,10 @@ pub struct PlaybackLoadArgs {
     pub mode: MediaMode,
     pub position_ms: Option<u64>,
     pub autoplay: Option<bool>,
+    /// Decision D20: fade the current item out over this long before the new one starts.
+    pub fade_out_ms: Option<u64>,
+    /// Fade the new item in over this long once it starts.
+    pub fade_in_ms: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -206,6 +210,35 @@ pub struct PreparedPlayback {
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackPlayingArgs {
     pub playing: bool,
+    /// Fade out before pausing, or in after resuming, over this long.
+    pub fade_ms: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackFadeArgs {
+    /// Target level, 0 (silent) to 1 (the volume you set).
+    pub gain: f32,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackCrossfadeArgs {
+    pub switch_id: u64,
+    pub duration_ms: u64,
+}
+
+/// Decision D21: sound effects for everything played.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackSoundArgs {
+    /// Ten equaliser bands (32 Hz … 16 kHz) in dB, each within ±12.
+    pub gains: Vec<f32>,
+    /// Spread the stereo image.
+    pub widen: bool,
+    /// Even out loudness (night-time listening).
+    pub night: bool,
 }
 
 #[derive(Debug, Deserialize)]

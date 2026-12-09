@@ -14,6 +14,8 @@ fn main() {
             "native/playback.m",
             "native/spectrum.c",
             "native/spectrum.h",
+            "native/sound.c",
+            "native/sound.h",
         ] {
             println!("cargo:rerun-if-changed={file}");
         }
@@ -34,6 +36,7 @@ fn main() {
             .file("native/playback-outputs.m")
             .file("native/playback.m")
             .file("native/spectrum.c")
+            .file("native/sound.c")
             .std("gnu17")
             .flag("-fobjc-arc")
             .flag("-mmacosx-version-min=12.0")

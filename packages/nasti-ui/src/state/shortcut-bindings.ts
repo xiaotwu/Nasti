@@ -2,7 +2,7 @@
 // persistence. Actions renamed for the rebuilt pages; arrow keys, Enter and Esc stay fixed.
 export const shortcutActions = [
   "play-toggle", "previous", "next", "seek-backward", "seek-forward", "volume-down", "volume-up", "mute",
-  "search", "overview", "settings",
+  "search", "overview", "settings", "locate",
 ] as const;
 
 export type ShortcutAction = typeof shortcutActions[number];
@@ -11,7 +11,11 @@ export type ShortcutBindings = Record<ShortcutAction, string | null>;
 export const defaultShortcuts: Readonly<ShortcutBindings> = {
   "play-toggle": "Space", previous: null, next: null, "seek-backward": null, "seek-forward": null,
   "volume-down": null, "volume-up": null, mute: "M", search: "/", overview: "V", settings: "Primary+,",
+  locate: "L",
 };
+
+/** Actions added after the first release; saved bindings may predate them. */
+const laterActions: readonly ShortcutAction[] = ["locate"];
 
 type ShortcutEvent = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "isComposing" | "getModifierState">;
 
@@ -71,6 +75,11 @@ export function loadShortcutBindings(json: string | null): ShortcutBindings {
     if (value === null || (typeof value === "string" && !isReservedShortcut(value) && (action === "settings" || value !== "Primary+,"))) {
       bindings[action] = value;
     }
+  }
+  // An action added after these were saved gives its default key up to one you chose yourself.
+  for (const action of laterActions) {
+    const value = bindings[action];
+    if (!(action in overrides) && value !== null && conflictingShortcut(bindings, action, value)) bindings[action] = null;
   }
   for (const action of shortcutActions) {
     const value = bindings[action];

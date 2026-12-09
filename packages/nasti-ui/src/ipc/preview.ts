@@ -273,6 +273,15 @@ export function previewBackend(): Backend {
       load: async ({ videoId, positionMs, autoplay }) => player.load(videoId, positionMs, autoplay),
       state: async () => player.state(),
       setPlaying: async playing => player.setPlaying(playing),
+      // The browser preview plays nothing: fades are instant, a crossfade simply starts the next.
+      fade: async () => player.state(),
+      setSound: async () => {},
+      async crossfade(switchId) {
+        if (candidate?.switchId !== switchId) throw new Error("NO_PREPARATION");
+        const playback = player.load(candidate.videoId, 0, true, candidate.mode);
+        candidate = null;
+        return playback;
+      },
       seek: async positionMs => player.seek(positionMs),
       setVolume: async volume => player.setVolume(volume),
       async prepare({ switchId, videoId, mode }) {

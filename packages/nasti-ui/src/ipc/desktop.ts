@@ -85,7 +85,10 @@ export function desktopBackend(): Backend {
       load: ({ videoId, title, artist, positionMs, autoplay = true }) =>
         command("playback_load", { videoId, mode: "audio", title, artist, positionMs, autoplay }),
       state: () => command("playback_get_state"),
-      setPlaying: playing => command("playback_set_playing", { playing }),
+      setPlaying: (playing, fadeMs) => command("playback_set_playing", { playing, fadeMs }),
+      fade: (gain, durationMs) => command("playback_fade", { gain, durationMs }),
+      crossfade: (switchId, durationMs) => command("playback_crossfade", { switchId, durationMs }),
+      setSound: sound => command("playback_set_sound", sound),
       seek: positionMs => command("playback_seek", { positionMs }),
       setVolume: volume => command("playback_set_volume", { volume }),
       prepare: args => command("playback_prepare", args),

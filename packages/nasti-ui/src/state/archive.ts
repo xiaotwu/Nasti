@@ -1,6 +1,7 @@
 // Bridge to the 3D archive (contracts/scene-bridge.ts). When the scene is mounted it owns the
 // selection and reports it back through `library`; without it, `library` steps on its own.
 import type { ArchiveScene } from "@nasti/nasti-scene";
+import type { TrackItem } from "../ipc/backend";
 import { library } from "./library.svelte";
 import { settings } from "./settings.svelte";
 
@@ -40,4 +41,15 @@ export function takePendingFocus(): { playlistId: string; track: number } | null
   const focus = pendingFocus;
   pendingFocus = null;
   return focus;
+}
+
+/** Rest the archive on this exact entry (the playlist shown first, then any other). Returns
+ *  false, leaving the archive alone, when the library does not hold it (e.g. a search result). */
+export function focusArchiveOnEntry(track: TrackItem): boolean {
+  const key = track.entryId ?? track.videoId;
+  for (const column of [library.column, ...library.columns.keys()]) {
+    const index = library.columns[column]?.tracks.findIndex(item => (item.entryId ?? item.videoId) === key) ?? -1;
+    if (index >= 0) { focusArchive(column, index); return true; }
+  }
+  return false;
 }

@@ -37,6 +37,11 @@ export function fakeBackend() {
     seek: vi.fn(async (positionMs: number) => snapshot("current", { positionMs })),
     setVolume: vi.fn(async (volume: number) => snapshot("current", { volume })),
     preload: vi.fn(async () => {}),
+    fade: vi.fn(async () => snapshot("current")),
+    setSound: vi.fn(async (_sound: { gains: number[]; widen: boolean; night: boolean }) => {}),
+    prepare: vi.fn(async () => {}),
+    cancelPreparation: vi.fn(async () => {}),
+    crossfade: vi.fn(async (_switchId: number, _durationMs: number) => snapshot("next")),
   };
   const app = {
     version: vi.fn(async () => "0.2.1"),
