@@ -24,6 +24,8 @@
   import ArchiveNav from "./ArchiveNav.svelte";
   import Locator from "./Locator.svelte";
   import PreviewToolbar from "./PreviewToolbar.svelte";
+  import WindowControls from "./WindowControls.svelte";
+  import { isWindows } from "../state/platform";
   import SceneHost from "./SceneHost.svelte";
   import SearchPanel from "../pages/search/SearchPanel.svelte";
   import SettingsPage from "../pages/settings/Settings.svelte";
@@ -43,12 +45,14 @@
   let overviewOpened = $state(false);
   $effect(() => { if (ui.route === "overview") overviewOpened = true; });
   let preview = $state(false);
+  let desktop = $state(false);
   let withScene = $state(true);
 
   onMount(async () => {
     const backend = await connectBackend();
     setBackend(backend);
     preview = backend.kind === "preview";
+    desktop = backend.kind === "desktop";
     if (preview) {
       // Comparison pages embed the preview with fixed options: ?theme=light&wordmark=mark&chrome=0
       const params = new URLSearchParams(location.search);
@@ -184,6 +188,7 @@
     <Notices />
 
     {#if preview}<PreviewToolbar />{/if}
+    {#if desktop && isWindows}<WindowControls />{/if}
   {:else}
     <p class="loading">{t("正在连接…", "Connecting…")}</p>
   {/if}

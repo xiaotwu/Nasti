@@ -157,6 +157,10 @@ pub struct PlaybackSnapshot {
     pub volume: f32,
     pub error: Option<String>,
     pub spectrum: Option<PlaybackSpectrum>,
+    /// Windows: the picture of a video item, which the interface draws itself (the native player
+    /// plays only its sound). Absent on macOS, where the host draws the picture over the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

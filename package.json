@@ -7,6 +7,7 @@
     "dev:ui": "pnpm --filter @nasti/nasti-ui dev",
     "dev:mac": "pnpm --dir hosts/macos exec tauri dev",
     "build:mac": "./script/build_and_run.sh --build",
+    "build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File script/build_and_run.ps1 -Build",
     "check:contracts": "node scripts/verify-contracts.mjs",
     "check:visual-e2": "node scripts/check-e2-tokens.mjs",
     "check:all": "node scripts/verify-contracts.mjs && node scripts/check-e2-tokens.mjs && cargo check --workspace"

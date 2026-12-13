@@ -327,7 +327,7 @@ impl Vault {
         let mut paired_audio = None;
         let mut video_name = VIDEO;
         if include_video && self.path(key, "video").is_none() {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             if let Ok((image, sound)) = http.resolve_video(id).await {
                 video = Some(image);
                 paired_audio = sound;
@@ -409,13 +409,13 @@ impl Vault {
         let playing_copy = playing.get(id).and_then(Weak::upgrade);
         if let Some(copy) = playing_copy {
             let mut location = copy.location.lock().map_err(|_| VaultError::Busy)?;
-            fs::rename(&dir, &removed)?;
+            move_track_dir(&dir, &removed)?;
             *location = CopyLocation {
                 path: removed,
                 removed: true,
             };
         } else {
-            fs::rename(&dir, &removed)?;
+            move_track_dir(&dir, &removed)?;
             fs::remove_dir_all(&removed)?;
         }
         playing.remove(id);
@@ -500,6 +500,29 @@ async fn copy_youtube(
     }
     output.sync_all().await?;
     Ok(())
+}
+
+/// Move a track's folder out of the Vault in one step.
+#[cfg(not(windows))]
+fn move_track_dir(from: &Path, to: &Path) -> io::Result<()> {
+    fs::rename(from, to)
+}
+
+/// Windows refuses to rename a folder while a file in it is open (the track being played), but
+/// lets open files move one by one, as Rust opens them shared for deletion.
+#[cfg(windows)]
+fn move_track_dir(from: &Path, to: &Path) -> io::Result<()> {
+    match fs::rename(from, to) {
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            fs::create_dir(to)?;
+            for entry in fs::read_dir(from)? {
+                let entry = entry?;
+                fs::rename(entry.path(), to.join(entry.file_name()))?;
+            }
+            fs::remove_dir(from)
+        }
+        result => result,
+    }
 }
 
 #[cfg(unix)]

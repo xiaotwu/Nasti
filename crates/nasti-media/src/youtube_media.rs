@@ -353,7 +353,7 @@ impl YoutubeHttp {
         streams.insert(key, stream);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) async fn resolve_video(
         &self,
         id: &str,
@@ -509,31 +509,33 @@ async fn run_extractor(
     timeout: Duration,
     failure: &'static str,
 ) -> io::Result<Vec<u8>> {
-    let output = tokio::time::timeout(
-        timeout,
-        Command::new(extractor())
-            // Opened from Finder, the app's PATH lacks Homebrew, and yt-dlp would not find deno.
-            .env("PATH", tool_path())
-            .args([
-                "--ignore-config",
-                "--no-plugin-dirs",
-                "--no-cache-dir",
-                "--no-progress",
-                "--socket-timeout",
-                "10",
-                "--retries",
-                "1",
-            ])
-            .args(args)
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .output(),
-    )
+    let mut command = Command::new(extractor());
+    // Opened from Finder or the Start menu, the app's PATH may lack the package manager's folder,
+    // and yt-dlp would not find deno.
+    command
+        .env("PATH", tool_path())
+        .args([
+            "--ignore-config",
+            "--no-plugin-dirs",
+            "--no-cache-dir",
+            "--no-progress",
+            "--socket-timeout",
+            "10",
+            "--retries",
+            "1",
+        ])
+        .args(args)
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    // A console tool started from a windowed app would otherwise flash a console window.
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let output = tokio::time::timeout(timeout, command.output())
     .await
     .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "YouTube 请求超时"))?
     .map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
-            io::Error::new(error.kind(), "未找到 yt-dlp，请先安装：brew install yt-dlp deno")
+            io::Error::new(error.kind(), MISSING_EXTRACTOR)
         } else {
             error
         }
@@ -560,26 +562,55 @@ fn video_gone(stderr: &[u8]) -> bool {
     SIGNS.iter().any(|sign| text.contains(sign))
 }
 
-/// Where Homebrew installs command-line tools (Apple silicon, then Intel). An app opened from
-/// Finder does not have these on its PATH.
+/// Where package managers put command-line tools that an app opened from Finder (macOS: Homebrew,
+/// Apple silicon then Intel) or from the Start menu before the next sign-in (Windows: winget,
+/// Scoop, the Deno installer, Chocolatey) may not have on its PATH.
 #[cfg(target_os = "macos")]
-const TOOL_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin"];
-#[cfg(not(target_os = "macos"))]
-const TOOL_DIRS: &[&str] = &[];
+fn tool_dirs() -> Vec<PathBuf> {
+    ["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from).to_vec()
+}
+#[cfg(target_os = "windows")]
+fn tool_dirs() -> Vec<PathBuf> {
+    let env = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
+    let mut dirs = Vec::new();
+    if let Some(local) = env("LOCALAPPDATA") {
+        dirs.push(local.join("Microsoft").join("WinGet").join("Links"));
+    }
+    if let Some(home) = env("USERPROFILE") {
+        dirs.push(home.join("scoop").join("shims"));
+        dirs.push(home.join(".deno").join("bin"));
+    }
+    if let Some(data) = env("ProgramData") {
+        dirs.push(data.join("chocolatey").join("bin"));
+    }
+    dirs
+}
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn tool_dirs() -> Vec<PathBuf> {
+    Vec::new()
+}
 
-/// The app's PATH with the Homebrew folders added, for yt-dlp and the runtimes it looks up.
+/// How to install the tools, for the message shown when yt-dlp is missing.
+#[cfg(target_os = "windows")]
+const MISSING_EXTRACTOR: &str = "未找到 yt-dlp，请先安装：winget install yt-dlp.yt-dlp DenoLand.Deno";
+#[cfg(not(target_os = "windows"))]
+const MISSING_EXTRACTOR: &str = "未找到 yt-dlp，请先安装：brew install yt-dlp deno";
+
+/// The app's PATH with those folders added, for yt-dlp and the runtimes it looks up.
 fn tool_path() -> std::ffi::OsString {
-    let mut dirs: Vec<PathBuf> = TOOL_DIRS.iter().map(PathBuf::from).collect();
+    let extra = tool_dirs();
+    let mut dirs = extra.clone();
     if let Some(path) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path).filter(|dir| !TOOL_DIRS.iter().any(|tool| dir == Path::new(tool))));
+        dirs.extend(std::env::split_paths(&path).filter(|dir| !extra.iter().any(|tool| dir == tool)));
     }
     std::env::join_paths(dirs).unwrap_or_default()
 }
 
-/// The first executable called `name` in the Homebrew folders or on PATH.
+/// The first executable called `name` in those folders or on PATH.
 fn find_tool(name: &str) -> Option<PathBuf> {
+    let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_owned() };
     std::env::split_paths(&tool_path())
-        .map(|dir| dir.join(name))
+        .map(|dir| dir.join(&file))
         .find(|path| path.is_file())
 }
 
@@ -671,8 +702,8 @@ mod tests {
         let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
         assert_eq!(dirs[0], Path::new("/opt/homebrew/bin"));
         assert_eq!(dirs[1], Path::new("/usr/local/bin"));
-        for tool in TOOL_DIRS {
-            assert_eq!(dirs.iter().filter(|dir| *dir == Path::new(tool)).count(), 1, "{tool} listed once");
+        for tool in tool_dirs() {
+            assert_eq!(dirs.iter().filter(|dir| **dir == tool).count(), 1, "{} listed once", tool.display());
         }
     }
 
