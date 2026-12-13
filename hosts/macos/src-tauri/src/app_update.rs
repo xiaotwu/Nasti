@@ -1,7 +1,7 @@
 use crate::host_messages::HostError;
 use crate::models::{AppUpdateInstallArgs, AppUpdateStatus};
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use {
     crate::runtime_storage::RuntimeStorage,
     std::sync::Arc,
@@ -9,17 +9,17 @@ use {
     tokio::sync::Mutex,
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[derive(Default)]
 pub(crate) struct AppUpdater {
     // A successful bundle replacement makes another update unsafe until relaunch.
     installed: Arc<Mutex<bool>>,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 const UPDATE_NEEDS_RESTART: &str = "更新已安装，请重新打开 Nasti";
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[tauri::command]
 pub(crate) async fn app_update_check(
     app: AppHandle,
@@ -44,7 +44,7 @@ pub(crate) async fn app_update_check(
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[tauri::command]
 pub(crate) async fn app_update_install(
     app: AppHandle,
@@ -67,39 +67,56 @@ pub(crate) async fn app_update_install(
         .ok_or("可用更新已变更，请重新检查更新")?;
     let update = github::resolve(&app, &client, &release).await?;
     let archive = github::download(&client, &release).await?;
-    let version = update.version.clone();
-    let updater_dir = storage.updater_dir.clone();
+    #[cfg(target_os = "macos")]
+    let (version, updater_dir) = (update.version.clone(), storage.updater_dir.clone());
+    #[cfg(target_os = "windows")]
+    let _ = storage;
     // Keep the operation guard during the blocking install even if the WebView closes.
     tauri::async_runtime::spawn_blocking(move || {
         update
             .verify(&archive)
             .map_err(|_| "更新包的签名或签名版本无效".to_owned())?;
-        let bundle = crate::app_update_install::install_verified(&archive, &version, &updater_dir)?;
-        *operation = true;
-        crate::app_update_install::relaunch_after_update(&app, &bundle)
+        #[cfg(target_os = "macos")]
+        {
+            let bundle = crate::app_update_install::install_verified(&archive, &version, &updater_dir)?;
+            *operation = true;
+            crate::app_update_install::relaunch_after_update(&app, &bundle)
+        }
+        // Windows: the verified NSIS installer replaces the app in place (passive mode, see
+        // tauri.windows.conf.json) and starts it again; the plugin ends this process once the
+        // installer is running.
+        #[cfg(target_os = "windows")]
+        {
+            crate::playback::shutdown();
+            *operation = true;
+            let _ = &app;
+            update
+                .install(&archive)
+                .map_err(|_| "无法启动 Nasti 更新安装程序".to_owned())
+        }
     })
     .await
     .map_err(|_| "无法完成 Nasti 更新安装".to_owned())?
     .map_err(HostError::from)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 const UPDATES_UNAVAILABLE: &str = "应用内更新当前仅支持 Apple Silicon Mac";
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[tauri::command]
 pub(crate) async fn app_update_check() -> Result<AppUpdateStatus, HostError> {
     Err(UPDATES_UNAVAILABLE.into())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[tauri::command]
 pub(crate) async fn app_update_install(args: AppUpdateInstallArgs) -> Result<(), HostError> {
     let _ = args;
     Err(UPDATES_UNAVAILABLE.into())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod github {
     use reqwest::{redirect::Policy, Client, RequestBuilder, Url};
     use semver::Version;
@@ -111,8 +128,23 @@ mod github {
     const RELEASES_ENDPOINT: &str = "https://api.github.com/repos/xiaotwu/Nasti/releases";
     const DOWNLOAD_BASE: &str = "https://github.com/xiaotwu/Nasti/releases/download";
     const MANIFEST_NAME: &str = "latest.json";
+    /// The signed package each platform installs from a release, and its updater target.
+    #[cfg(target_os = "macos")]
     const ARCHIVE_NAME: &str = "Nasti.app.tar.gz";
+    #[cfg(target_os = "macos")]
     const UPDATER_TARGET: &str = "darwin-aarch64";
+    #[cfg(target_os = "macos")]
+    const SUPPORTED_ARCH: bool = cfg!(target_arch = "aarch64");
+    #[cfg(target_os = "macos")]
+    const UNSUPPORTED: &str = "应用内更新当前仅支持 Apple Silicon Mac";
+    #[cfg(target_os = "windows")]
+    const ARCHIVE_NAME: &str = "Nasti-x64-setup.exe";
+    #[cfg(target_os = "windows")]
+    const UPDATER_TARGET: &str = "windows-x86_64";
+    #[cfg(target_os = "windows")]
+    const SUPPORTED_ARCH: bool = cfg!(target_arch = "x86_64");
+    #[cfg(target_os = "windows")]
+    const UNSUPPORTED: &str = "应用内更新当前仅支持 x64 版 Windows";
     const RELEASES_PER_PAGE: usize = 30;
     const MAX_RELEASE_PAGES: usize = 4;
     const RELEASE_LIST_LIMIT: usize = 3 * 1024 * 1024;
@@ -182,8 +214,8 @@ mod github {
         client: &Client,
         current: &Version,
     ) -> Result<Option<Release>, String> {
-        if !cfg!(target_arch = "aarch64") {
-            return Err("应用内更新当前仅支持 Apple Silicon Mac".into());
+        if !SUPPORTED_ARCH {
+            return Err(UNSUPPORTED.into());
         }
         let mut remaining = RELEASE_LIST_LIMIT;
         let mut latest = None;
@@ -419,7 +451,7 @@ mod github {
             let mut raw = json!({
                 "version": "0.1.2-beta.1",
                 "platforms": {
-                    "darwin-aarch64": {
+                    UPDATER_TARGET: {
                         "url": release.archive.as_str(),
                         "signature": "an unverified signature"
                     }
@@ -429,8 +461,8 @@ mod github {
             raw["version"] = json!("0.1.3-beta.1");
             assert!(!manifest_matches(&raw, &release));
             raw["version"] = json!("0.1.2-beta.1");
-            raw["platforms"]["darwin-aarch64"]["url"] =
-                json!("https://example.org/Nasti.app.tar.gz");
+            raw["platforms"][UPDATER_TARGET]["url"] =
+                json!(format!("https://example.org/{ARCHIVE_NAME}"));
             assert!(!manifest_matches(&raw, &release));
         }
 

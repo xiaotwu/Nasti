@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "娜斯提 · Nasti",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 850,
+        "minHeight": 570,
+        "decorations": false,
+        "shadow": true,
+        "transparent": false,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: https://i.ytimg.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://yt3.ggpht.com; media-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1430; img-src 'self' data: blob: https://i.ytimg.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://yt3.ggpht.com; media-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

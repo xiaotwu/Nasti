@@ -693,7 +693,11 @@ mod native {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+#[path = "playback_windows/mod.rs"]
+mod native;
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod native {
     use crate::models::{
         PlaybackCommitArgs, PlaybackLoadArgs, PlaybackOutputs, PlaybackPrepareArgs,

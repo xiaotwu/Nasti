@@ -22,6 +22,27 @@
     : track.thumbnailWideUrl ?? track.thumbnailSquareUrl);
   const showingVideo = $derived(mv.phase === "playing" && playback.snapshot.mode === "video");
   const preview = backend().kind === "preview";
+  // Windows: the host plays the sound and gives the picture's address; the page draws it, muted,
+  // following the host's clock. macOS draws a native surface over `.viewport` instead.
+  const videoUrl = $derived(showingVideo ? playback.snapshot.videoUrl ?? null : null);
+  let video = $state<HTMLVideoElement>();
+
+  $effect(() => {
+    const element = video;
+    if (!element || !videoUrl) return;
+    const { status, positionMs } = playback.snapshot;
+    const target = positionMs / 1000;
+    const drift = element.currentTime - target;
+    if (status === "playing") {
+      // Small drift is taken up by playing slightly faster or slower; a jump is a seek.
+      if (Math.abs(drift) > 0.4) { element.currentTime = target; element.playbackRate = 1; }
+      else element.playbackRate = Math.abs(drift) > 0.04 ? 1 - Math.max(-0.06, Math.min(0.06, drift * 0.5)) : 1;
+      if (element.paused) void element.play().catch(() => {});
+    } else {
+      if (!element.paused) element.pause();
+      if (status !== "loading" && Math.abs(drift) > 0.05) element.currentTime = target;
+    }
+  });
 
   $effect(() => { void mv.enter(track); });
   onDestroy(() => {
@@ -60,8 +81,11 @@
 </script>
 
 <div class="stage">
-  <div class="viewport" bind:this={viewport} class:live={showingVideo}>
-    {#if !showingVideo || ui.popover || preview}
+  <div class="viewport" bind:this={viewport} class:live={showingVideo && !videoUrl}>
+    {#if videoUrl}
+      <!-- svelte-ignore a11y_media_has_caption -->
+      <video bind:this={video} src={videoUrl} muted playsinline disablepictureinpicture preload="auto"></video>
+    {:else if !showingVideo || ui.popover || preview}
       <img src={poster} alt="" draggable="false" class:dim={mv.phase === "none" || mv.phase === "unknown" || mv.phase === "offline"} />
     {/if}
 
@@ -101,6 +125,7 @@
   /* The native video surface is square-cornered; match it while it is showing. */
   .viewport.live { border-radius: 0; }
   img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity var(--dur-med) var(--ease); }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   img.dim { opacity: .35; filter: grayscale(.6); }
   .play, .badge {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);

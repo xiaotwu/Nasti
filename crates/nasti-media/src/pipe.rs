@@ -102,7 +102,7 @@ impl YoutubeSource {
         }
         let next = match self.kind {
             YoutubeKind::Single => youtube.refresh(&self.id, &self.mode).await?,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             YoutubeKind::PairVideo | YoutubeKind::PairAudio => {
                 let (video, audio) = youtube.resolve_video(&self.id).await?;
                 match self.kind {
@@ -110,7 +110,7 @@ impl YoutubeSource {
                     _ => audio.ok_or_else(|| io::Error::other("YouTube 视频音轨暂不可用"))?,
                 }
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             _ => return Err(io::Error::other("YouTube 媒体暂不可用")),
         };
         if next.size != failed.size {
@@ -317,7 +317,7 @@ impl MediaPipe {
             }
             return Ok(source);
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if mode == "video" {
             // The separately encoded streams may be unavailable to this client; then fall through.
             if let Ok((video, audio)) = self.registry.youtube.resolve_video(id).await {
@@ -351,7 +351,7 @@ impl MediaPipe {
         self.registry.youtube.resolve(id, mode).await.map(|_| ())
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     fn begin_youtube_companion(
         &self,
         key: &str,

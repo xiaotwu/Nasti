@@ -107,6 +107,8 @@ export interface PlaybackSnapshot {
   volume: number;
   error: string | null;
   spectrum: PlaybackSpectrum | null;
+  /** Windows: the video item's picture, drawn by the interface (macOS draws it natively). */
+  videoUrl?: string | null;
 }
 
 export interface PlaybackVideoFrame {

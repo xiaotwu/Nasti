@@ -16,7 +16,8 @@
   ];
 </script>
 
-<header class="top-bar">
+<!-- Windows: the bar's empty space moves the frameless window (double-click maximises). -->
+<header class="top-bar" data-tauri-drag-region>
   <div class="brand"><Wordmark variant={ui.wordmark} /></div>
 
   <div class="centre">
@@ -66,6 +67,9 @@
   .brand { justify-self: start; }
   /* Native window: start the wordmark after the macOS window buttons (at x 18–70, y 22). */
   :global(:root[data-titlebar="overlay"]) .brand { padding-left: 58px; }
+  /* Windows: the bar is the title bar (it takes the pointer so it can be dragged), and the
+     page context ends before the caption buttons (3 × 46 px). */
+  :global(:root[data-titlebar="caption"]) .top-bar { pointer-events: auto; padding-right: calc(var(--shell-pad) + 138px); }
   .centre { justify-self: center; }
   .context { justify-self: end; }
   .divider { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }

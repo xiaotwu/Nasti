@@ -17,7 +17,7 @@ use tauri::Manager;
 
 pub fn run() {
     let builder = tauri::Builder::default();
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app_update::AppUpdater::default());

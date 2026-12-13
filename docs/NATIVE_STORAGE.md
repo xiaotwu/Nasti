@@ -14,3 +14,11 @@
 曲库数据库、已存 Vault 媒体和 OAuth 客户端配置继续使用应用原有数据目录。YouTube 歌单快照与其同步时间保存在本机 SQLite。应用启动和运行时会清理已满 30 天的缓存。刷新令牌和频道 ID 保存在应用数据目录的受保护会话文件中，macOS 同时尝试写入钥匙串。主窗口的大小、位置和是否最大化保存在应用数据目录的 `window-frame.json`，下次启动时恢复（标题栏不在任何已连接的显示器上时只恢复大小）。界面偏好、音量、播放设备和上次的收听位置（曲目、所在歌单、进度）保存在界面的本地存储里。升级沿用应用标识与数据目录。系统 WebKit 缓存由 macOS 管理。开发验收的 `NASTI_DATA_DIR` 使用该隔离目录下的 `.nasti`。
 
 发版时，对已签名、公证和附票的 `Nasti.app` 制作 `Nasti.app.tar.gz`。用保管在本机的更新私钥对归档签名并绑定 SemVer，上传 `Nasti.app.tar.gz`、`Nasti.app.tar.gz.sig` 及引用该标签资产的 `latest.json`。正式公开前验证清单、资产哈希、原图标和启动目录。在 GitHub 匿名下载验证更新后保留验收凭证。
+
+## Windows
+
+Windows 11 及以上（x64）同样在「设置 → 关于」检查更新，读取同一份 `latest.json` 中的 `windows-x86_64` 平台。更新包是签名的 NSIS 安装程序 `Nasti-x64-setup.exe`：Nasti 校验钉住公钥的签名和版本后停止播放、以被动模式运行安装程序，安装完成后重新打开。安装在当前用户目录，不需要管理员权限。
+
+`~/.nasti/` 下的缓存与临时目录和 macOS 相同（`~` 为用户目录）；会话文件和 `window-frame.json` 在应用数据目录（`%APPDATA%\dev.nasti.terminal.beta`）。Windows 不写入凭据管理器。WebView2 缓存由系统管理。
+
+发版时用同一把更新私钥对 `Nasti-x64-setup.exe` 签名，上传安装程序、`Nasti-x64-setup.exe.sig`，并在 `latest.json` 的 `platforms` 中加入引用该标签资产的 `windows-x86_64`。

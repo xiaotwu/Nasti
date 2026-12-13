@@ -20,6 +20,7 @@
   import { sound, type SoundPreset } from "../../state/sound.svelte";
   import { mib, vault } from "../../state/vault.svelte";
   import { tools } from "../../state/tools.svelte";
+  import { toolsInstallCommand } from "../../state/platform";
   import { updates } from "../../state/updates.svelte";
   import { backend } from "../../state/backend";
 
@@ -305,7 +306,7 @@
       <div><strong>{t("YouTube 组件", "YouTube tools")}</strong>
         <p>{tools.ready
           ? t("yt-dlp 与 deno 已就绪，用于解析和播放 YouTube。", "yt-dlp and deno are ready for YouTube playback.")
-          : t(`未找到 ${tools.missing}。在「终端」运行 brew install yt-dlp deno，装好后回到这里。`, `${tools.missing} not found. Run brew install yt-dlp deno in Terminal, then come back here.`)}</p></div>
+          : t(`未找到 ${tools.missing}。在「终端」运行 ${toolsInstallCommand}，装好后回到这里。`, `${tools.missing} not found. Run ${toolsInstallCommand} in Terminal, then come back here.`)}</p></div>
       <span class="value" class:missing={!tools.ready}>{tools.ready ? t("就绪", "Ready") : t("未安装", "Not installed")}</span>
     </div>
     <div class="row"><div><strong>{t("开源许可", "License")}</strong></div><span class="value">GPL-3.0-or-later</span></div>

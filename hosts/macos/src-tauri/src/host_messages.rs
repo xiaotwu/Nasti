@@ -167,12 +167,15 @@ const MESSAGES: &[(&str, &str)] = &[
     ("YouTube 返回了无效的歌单", "YouTube returned an invalid playlist."),
     ("YouTube 请求超时", "The YouTube request timed out."),
     ("未找到 yt-dlp，请先安装：brew install yt-dlp deno", "yt-dlp wasn’t found. Install it first: brew install yt-dlp deno"),
+    ("未找到 yt-dlp，请先安装：winget install yt-dlp.yt-dlp DenoLand.Deno", "yt-dlp wasn’t found. Install it first: winget install yt-dlp.yt-dlp DenoLand.Deno"),
     ("YouTube 视频音轨暂不可用", "The video’s audio track is unavailable right now."),
     ("YouTube 媒体暂不可用", "YouTube media is unavailable right now."),
     ("YouTube 媒体已变化，请重新播放", "The YouTube media changed. Play it again."),
     ("无法创建 YouTube 播放会话", "Couldn’t start a YouTube playback session."),
     ("无法创建 YouTube 视频的音轨", "Couldn’t prepare the video’s audio track."),
     ("原生播放桥已关闭", "The native player has closed."),
+    ("媒体播放失败", "The media couldn’t play."),
+    ("授权曲目缺少有效媒体地址", "The track has no valid media address."),
     ("原生播放状态读取失败", "Couldn’t read the native player’s state."),
     ("已切换到另一首曲目", "Switched to another track."),
     ("授权曲目地址无效", "Invalid track address."),
@@ -215,6 +218,8 @@ const MESSAGES: &[(&str, &str)] = &[
     ("更新包的签名或签名版本无效", "The update’s signature or signed version is invalid."),
     ("无法完成 Nasti 更新安装", "Couldn’t finish installing the update."),
     ("应用内更新当前仅支持 Apple Silicon Mac", "In-app updates support Apple silicon Macs only."),
+    ("应用内更新当前仅支持 x64 版 Windows", "In-app updates support x64 Windows only."),
+    ("无法启动 Nasti 更新安装程序", "Couldn’t start the Nasti update installer."),
     ("无法初始化更新连接", "Couldn’t set up the update connection."),
     ("GitHub 发行列表无效", "GitHub’s release list is invalid."),
     ("GitHub 发行列表超出检查范围，请稍后重试", "GitHub’s release list is too long to check. Try again later."),
@@ -353,7 +358,7 @@ mod tests {
     fn every_chinese_message_has_an_english_version() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut files = Vec::new();
-        for dir in ["src", "../../../crates/nasti-library/src", "../../../crates/nasti-media/src"] {
+        for dir in ["src", "src/playback_windows", "../../../crates/nasti-library/src", "../../../crates/nasti-media/src"] {
             for entry in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
                 let path = entry.path();
                 let name = path.file_name().unwrap().to_string_lossy().into_owned();
@@ -364,7 +369,8 @@ mod tests {
         }
         let mut missing = Vec::new();
         for path in files {
-            let source = std::fs::read_to_string(&path).unwrap();
+            // A Windows checkout may have CRLF line endings.
+            let source = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
             let code = source.split("#[cfg(test)]\nmod tests").next().unwrap();
             for line in code.lines().filter(|line| !line.trim_start().starts_with("//")) {
                 for literal in string_literals(line) {

@@ -9,7 +9,7 @@ packages/nasti-ui       界面（Svelte 5 + TypeScript）：页面、播放器�
 packages/nasti-scene    3D 档案场景（three.js）：首页阵列、详情档案、360° 拆解查看器、封面来源
 crates/nasti-library    曲库数据与服务：SQLite 曲库、YouTube Data API、歌单快照、歌词
 crates/nasti-media      播放媒体：本地 Range 代理、yt-dlp 解析与缓存、Vault 离线副本、YouTube Music 搜索
-hosts/macos             macOS 宿主（Tauri 2）：界面命令、原生 AVPlayer、Google 登录、应用更新
+hosts/macos             桌面宿主（Tauri 2，macOS 与 Windows 11 共用）：界面命令、原生播放、Google 登录、应用更新
 contracts/              界面与宿主之间的契约：IPC 命令与模型、3D 场景接口、曲库表结构
 assets/foundry-art/     定稿美术：档案模型、开机画面、字标、剪影（哈希见 RELEASE_FIDELITY_SHA256SUMS）
 hosts/foreman-specialist, qc-specialist, trimounts-liaison
@@ -22,12 +22,12 @@ hosts/foreman-specialist, qc-specialist, trimounts-liaison
 
 - **曲库**：只来自 YouTube（决策 D2）。登录后，宿主读取账号的歌单和公开订阅，存入本机 SQLite 快照；界面先显示快照，再在后台与 YouTube 同步。未登录时首页显示装饰阵列和登录引导（D3）。
 - **登录**：系统浏览器授权，回环地址回调，PKCE。发行版在构建时内置发行方客户端（D9）。
-- **播放**：界面请求播放 → `nasti-media` 先找 Vault 离线副本，没有才解析 YouTube 流 → 本地代理 `127.0.0.1/media/<token>/<session>` 按字节范围供给 → 原生 AVPlayer 播放，并接入「正在播放」与控制中心。
+- **播放**：界面请求播放 → `nasti-media` 先找 Vault 离线副本，没有才解析 YouTube 流 → 本地代理 `127.0.0.1/media/<token>/<session>` 按字节范围供给 → 原生播放器播放：macOS 用 AVPlayer，接入「正在播放」与控制中心；Windows 用 Symphonia 解码（含 YouTube 的分片 MP4）、WASAPI 输出，接入系统媒体控制（SMTC）。
   - 解析结果缓存到地址失效前；当前曲开始后依次预取下一首、上一首和再下一首，首页停留的档案也预取。
   - YouTube 新地址开放前会拒绝访问几秒，代理等待而不报错；播放途中地址过期、出错或断线时重新解析，并从断点接着播。
-  - 解析依赖本机的 yt-dlp 和 Deno（Homebrew 安装）。宿主调用 yt-dlp 时补上 Homebrew 目录，从 Finder 打开也能找到 Deno；「设置 → 关于」显示两者是否就绪，缺少时播放条也会提示。
+  - 解析依赖本机的 yt-dlp 和 Deno（macOS 用 Homebrew，Windows 用 winget 安装）。宿主调用 yt-dlp 时补上 Homebrew（Windows 上为 WinGet、Scoop、Chocolatey、Deno）目录，从 Finder 或开始菜单打开也能找到 Deno；「设置 → 关于」显示两者是否就绪，缺少时播放条也会提示。
 - **歌词**：LRCLIB 优先，其次 YouTube Music，再次网易云音乐（D7、D13）。网易云的翻译放在每句下方，其他来源的同步歌词在双方逐句对得上时也借用它（设置里可关）；查到的结果保存在 `~/.nasti/cache/<应用标识>/lyrics/`，歌词页可「重新查找」（D14）。
-- **MV**：曲目本身的视频，或严格匹配的官方 MV（D8）。
+- **MV**：曲目本身的视频，或严格匹配的官方 MV（D8）。macOS 由 AVPlayer 把画面画在原生图层上；Windows 由 WebView 的静音 `<video>` 播放同一地址，按原生播放器的时钟对齐（快照中的 `videoUrl`）。
 - **更新**：「设置 → 关于」检查 GitHub Releases 上已签名的新版本，下载、校验后原位替换并重启（见[桌面版更新与存储](NATIVE_STORAGE.md)）。
 
 ## 界面与 3D
@@ -45,7 +45,12 @@ hosts/foreman-specialist, qc-specialist, trimounts-liaison
 
 ## 平台
 
-第一阶段只发布 macOS。移动端与鸿蒙端保留目录，接入时另行设计。
+桌面端支持 macOS（Apple Silicon）和 Windows 11 及以上（x64），两者共用 `hosts/macos` 宿主，平台差异放在 `cfg(target_os)` 分支：
+
+- **macOS**：原生播放在 `native/`（Objective-C 与 C），透明标题栏，`.app` 与 DMG。
+- **Windows**：原生播放在 `src/playback_windows/`（Rust：Symphonia 解码、WASAPI 输出、音效与频谱、SMTC），无边框窗口加界面自绘的标题栏按钮（`WindowControls.svelte`），NSIS 安装包（当前用户安装），WebView2。更早的 Windows 版本不支持。
+
+移动端与鸿蒙端保留目录，接入时另行设计。
 
 ## 许可
 

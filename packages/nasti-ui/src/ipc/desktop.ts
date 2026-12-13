@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { YoutubeReply, YoutubeRequest } from "../../../../contracts/ipc-commands";
 import type { Backend } from "./backend";
 import { language } from "../i18n";
+import { isWindows } from "../state/platform";
 
 const command = <T>(name: string, args?: object): Promise<T> =>
   invoke<T>(name, args === undefined ? undefined : { args });
@@ -13,8 +14,9 @@ async function youtube(request: YoutubeRequest): Promise<YoutubeReply> {
 }
 
 export function desktopBackend(): Backend {
-  // The native window draws the macOS window buttons over the top-left corner (overlay title bar).
-  document.documentElement.dataset.titlebar = "overlay";
+  // macOS: the native window draws its buttons over the top-left corner (overlay title bar).
+  // Windows: the window has no frame; the interface draws the caption buttons top-right.
+  document.documentElement.dataset.titlebar = isWindows ? "caption" : "overlay";
   // The native menu and window title follow the interface language.
   void invoke("ui_set_language", { language: language === "en" ? "en" : "zh-CN" }).catch(() => {});
   return {
