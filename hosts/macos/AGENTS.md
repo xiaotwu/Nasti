@@ -15,7 +15,8 @@ src-tauri/native/playback.m         AVPlayer, Now Playing / Control Center, outp
 src-tauri/src/playback_windows/     Windows player: Symphonia decode, WASAPI output, sound, spectrum, SMTC
 src-tauri/src/app_update*.rs        update check and install
 src-tauri/tauri.conf.json           window, bundle (only the empty catalog), CSP
-src-tauri/tauri.windows.conf.json   Windows overrides: frameless window, NSIS installer, WebView2, CSP
+src-tauri/tauri.windows.conf.json   Windows overrides: frameless window, CSP, passive updates; no bundling
+                                    (the installer is hosts/windows-setup)
 ```
 
 ## Rules

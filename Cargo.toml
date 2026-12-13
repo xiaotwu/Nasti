@@ -4,6 +4,7 @@ members = [
     "crates/nasti-library",
     "crates/nasti-media",
     "hosts/macos/src-tauri",
+    "hosts/windows-setup",
 ]
 
 [workspace.package]

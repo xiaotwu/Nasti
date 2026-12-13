@@ -17,8 +17,10 @@
 
 ## Windows
 
-Windows 11 及以上（x64）同样在「设置 → 关于」检查更新，读取同一份 `latest.json` 中的 `windows-x86_64` 平台。更新包是签名的 NSIS 安装程序 `Nasti-x64-setup.exe`：Nasti 校验钉住公钥的签名和版本后停止播放、以被动模式运行安装程序，安装完成后重新打开。安装在当前用户目录，不需要管理员权限。
+Windows 11 及以上（x64）同样在「设置 → 关于」检查更新，读取同一份 `latest.json` 中的 `windows-x86_64` 平台。更新包是签名的安装程序 `Nasti-x64-setup.exe`（`hosts/windows-setup`）：Nasti 校验钉住公钥的签名和版本后停止播放，以被动模式（`/P /UPDATE /R`，附界面语言 `--lang`）运行安装程序。安装程序显示更新进度窗口，等 Nasti 退出后替换文件，完成后重新打开 Nasti，并删除更新器留在临时目录的下载。
+
+安装在当前用户目录（默认 `%LOCALAPPDATA%\Programs\Nasti`），不需要管理员权限：开始菜单快捷方式、可选的桌面快捷方式，以及「设置 → 应用」中的卸载项（`HKCU\…\Uninstall\Nasti`）。卸载只移除程序、快捷方式和卸载项；曲库、Vault、设置和缓存保留。`/S` 静默安装或卸载。
 
 `~/.nasti/` 下的缓存与临时目录和 macOS 相同（`~` 为用户目录）；会话文件和 `window-frame.json` 在应用数据目录（`%APPDATA%\dev.nasti.terminal.beta`）。Windows 不写入凭据管理器。WebView2 缓存由系统管理。
 
-发版时用同一把更新私钥对 `Nasti-x64-setup.exe` 签名，上传安装程序、`Nasti-x64-setup.exe.sig`，并在 `latest.json` 的 `platforms` 中加入引用该标签资产的 `windows-x86_64`。
+发版时用 `.\script\build_and_run.ps1 -Build -Release` 构建安装程序；设置 `TAURI_SIGNING_PRIVATE_KEY` 后，脚本用同一把更新私钥签名并绑定版本（`tauri signer sign --app-version`，Nasti 要求签名带版本）。上传 `.nasti-build\out\` 中的 `Nasti-x64-setup.exe`、`Nasti-x64-setup.exe.sig`，并在 `latest.json` 的 `platforms` 中加入引用该标签资产的 `windows-x86_64`。

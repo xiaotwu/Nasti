@@ -82,9 +82,9 @@ pub(crate) async fn app_update_install(
             *operation = true;
             crate::app_update_install::relaunch_after_update(&app, &bundle)
         }
-        // Windows: the verified NSIS installer replaces the app in place (passive mode, see
-        // tauri.windows.conf.json) and starts it again; the plugin ends this process once the
-        // installer is running.
+        // Windows: the verified installer (hosts/windows-setup) replaces the app in place with
+        // a progress window (passive mode, see tauri.windows.conf.json) and starts it again; the
+        // plugin ends this process once the installer is running.
         #[cfg(target_os = "windows")]
         {
             crate::playback::shutdown();
@@ -309,11 +309,19 @@ mod github {
         if !manifest_matches(&raw, release) {
             return Err("更新清单与 GitHub 发行记录不符".into());
         }
-        let updater = app
+        let builder = app
             .updater_builder()
             .endpoints(vec![release.manifest.clone()])
             .map_err(|_| "更新源无效".to_owned())?
-            .target(UPDATER_TARGET)
+            .target(UPDATER_TARGET);
+        // The installer shows its progress in the interface language (it comes after the
+        // updater's own flags; see hosts/windows-setup).
+        #[cfg(target_os = "windows")]
+        let builder = builder.installer_args([
+            "--lang",
+            crate::ui_locale::Language::current().choose("zh-CN", "en"),
+        ]);
+        let updater = builder
             .build()
             .map_err(|_| "无法初始化 Nasti 更新器".to_owned())?;
         let update = updater
