@@ -136,12 +136,12 @@ Download the Apple Silicon DMG from GitHub Releases and drag Nasti to Applicatio
 
 从 GitHub Releases 下载 Apple Silicon 的 DMG，将 Nasti 拖入「应用程序」（需 macOS 12 及以上）。Nasti 通过 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 播放 YouTube，yt-dlp 需要 [Deno](https://deno.com) 通过 YouTube 的播放校验。请先用 [Homebrew](https://brew.sh) 安装两者：`brew install yt-dlp deno`。「设置 → 关于」会显示它们是否就绪。首次打开为空曲库。顶栏可搜索、进入曲库总览和打开设置；右上角的账号按钮会在系统浏览器中连接 Google 账号。连接后自动同步自有歌单，可在总览内编辑；把公开歌单或 YouTube Music 专辑链接粘贴到搜索框，即可订阅。Nasti 未经 Google 验证，首次连接时 Google 会提示「Google 尚未验证此应用」，点「高级」→「转至 Nasti（不安全）」即可继续。
 
-On Windows 11 or later (x64), download `Nasti-x64-setup.exe` from GitHub Releases and run it; it installs for your account only, without administrator rights. Install yt-dlp and Deno first with `winget install yt-dlp.yt-dlp DenoLand.Deno`. Older versions of Windows are not supported.
+On Windows 11 or later (x64), download `Nasti-x64-setup.exe` from GitHub Releases and run it; it installs for your account only, without administrator rights, and Nasti keeps itself up to date from then on. Uninstall it from Settings → Apps; your library and settings stay. Install yt-dlp and Deno first with `winget install yt-dlp.yt-dlp DenoLand.Deno`. Older versions of Windows are not supported.
 
-Windows 11 及以上（x64）：从 GitHub Releases 下载 `Nasti-x64-setup.exe` 并运行，安装到当前用户，无需管理员权限。请先安装 yt-dlp 和 Deno：`winget install yt-dlp.yt-dlp DenoLand.Deno`。不支持更早的 Windows 版本。
+Windows 11 及以上（x64）：从 GitHub Releases 下载 `Nasti-x64-setup.exe` 并运行，安装到当前用户，无需管理员权限，此后 Nasti 会在应用内更新。可在「设置 → 应用」中卸载，曲库和设置会保留。请先安装 yt-dlp 和 Deno：`winget install yt-dlp.yt-dlp DenoLand.Deno`。不支持更早的 Windows 版本。
 
 [GitHub Releases](https://github.com/xiaotwu/Nasti/releases) · [Nasti 官网](https://xiaotwu.github.io/Nasti/) · [隐私政策](https://xiaotwu.github.io/Nasti/privacy.html) · [使用条款](https://xiaotwu.github.io/Nasti/terms.html)
 
-Build with Node, pnpm 11, Rust and Xcode. Run `pnpm install --frozen-lockfile` and then `pnpm --dir hosts/macos exec tauri build --bundles app`. On Windows, build with Node, pnpm, Rust (MSVC) and the Windows SDK: `.\script\build_and_run.ps1 -Build` produces the NSIS installer, or run `pnpm --dir hosts/macos exec tauri build --bundles nsis`. See the [release fidelity specification](docs/RELEASE_FIDELITY_SPEC.md) and [third-party notices](NOTICE.md).
+Build with Node, pnpm 11, Rust and Xcode. Run `pnpm install --frozen-lockfile` and then `pnpm --dir hosts/macos exec tauri build --bundles app`. On Windows, build with Node, pnpm, Rust (MSVC) and the Windows SDK: `.\script\build_and_run.ps1 -Build` (add `-Release` for an optimised build) produces the installer `.nasti-build\out\Nasti-x64-setup.exe`. See the [release fidelity specification](docs/RELEASE_FIDELITY_SPEC.md) and [third-party notices](NOTICE.md).
 
 Desktop updates and cache paths are documented in [native storage and releases](docs/NATIVE_STORAGE.md). 应用内更新和缓存目录见[桌面版更新与存储](docs/NATIVE_STORAGE.md)。

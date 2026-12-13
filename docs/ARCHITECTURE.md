@@ -10,6 +10,7 @@ packages/nasti-scene    3D 档案场景（three.js）：首页阵列、详情档
 crates/nasti-library    曲库数据与服务：SQLite 曲库、YouTube Data API、歌单快照、歌词
 crates/nasti-media      播放媒体：本地 Range 代理、yt-dlp 解析与缓存、Vault 离线副本、YouTube Music 搜索
 hosts/macos             桌面宿主（Tauri 2，macOS 与 Windows 11 共用）：界面命令、原生播放、Google 登录、应用更新
+hosts/windows-setup     Windows 安装程序：安装、应用内更新的安装步骤与卸载（Rust + WebView2）
 contracts/              界面与宿主之间的契约：IPC 命令与模型、3D 场景接口、曲库表结构
 assets/foundry-art/     定稿美术：档案模型、开机画面、字标、剪影（哈希见 RELEASE_FIDELITY_SHA256SUMS）
 hosts/foreman-specialist, qc-specialist, trimounts-liaison
@@ -48,7 +49,7 @@ hosts/foreman-specialist, qc-specialist, trimounts-liaison
 桌面端支持 macOS（Apple Silicon）和 Windows 11 及以上（x64），两者共用 `hosts/macos` 宿主，平台差异放在 `cfg(target_os)` 分支：
 
 - **macOS**：原生播放在 `native/`（Objective-C 与 C），透明标题栏，`.app` 与 DMG。
-- **Windows**：原生播放在 `src/playback_windows/`（Rust：Symphonia 解码、WASAPI 输出、音效与频谱、SMTC），无边框窗口加界面自绘的标题栏按钮（`WindowControls.svelte`），NSIS 安装包（当前用户安装），WebView2。更早的 Windows 版本不支持。
+- **Windows**：原生播放在 `src/playback_windows/`（Rust：Symphonia 解码、WASAPI 输出、音效与频谱、SMTC），无边框窗口加界面自绘的标题栏按钮（`WindowControls.svelte`），自有安装程序 `hosts/windows-setup`（当前用户安装，界面沿用开机画面的定稿美术），WebView2。更早的 Windows 版本不支持。
 
 移动端与鸿蒙端保留目录，接入时另行设计。
 

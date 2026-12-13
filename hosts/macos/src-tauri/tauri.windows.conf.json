@@ -21,16 +21,7 @@
     }
   },
   "bundle": {
-    "targets": ["nsis"],
-    "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
-      "nsis": {
-        "installMode": "currentUser",
-        "languages": ["SimpChinese", "English"],
-        "displayLanguageSelector": false,
-        "installerIcon": "icons/icon.ico"
-      }
-    }
+    "active": false
   },
   "plugins": {
     "updater": {
