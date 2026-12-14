@@ -394,7 +394,8 @@ fn read_local_session(path: &Path) -> Result<(Option<LocalGrant>, bool), String>
         .take(CLIENT_FILE_LIMIT + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "无法读取本地 Google 会话")?;
-    let plaintext = !session_store::is_sealed(&bytes);
+    // Only Windows encrypts; elsewhere the file is always stored as it is, never rewritten.
+    let plaintext = cfg!(target_os = "windows") && !session_store::is_sealed(&bytes);
     let Some(bytes) = session_store::open(bytes) else {
         return Ok((None, false));
     };
