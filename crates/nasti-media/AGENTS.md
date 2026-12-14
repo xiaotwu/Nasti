@@ -8,7 +8,7 @@ Rust crate that turns a track into something the native player can open.
 src/pipe.rs           local Range proxy (127.0.0.1, /media/<token>/<session>): Vault copy first,
                       else the YouTube stream; renews expired or failed addresses mid-play
 src/youtube_media.rs  yt-dlp extraction, stream cache and preload, public playlist preview
-src/youtube_music.rs  YouTube Music search (InnerTube WEB_REMIX) and official-MV matching (D8)
+src/youtube_music.rs  YouTube Music search (InnerTube WEB_REMIX) and official-MV lookup (artist videos D22, search D8)
 src/vault.rs          offline copies, storage limit, atomic downloads
 src/archive_media.rs  Internet Archive media
 ```

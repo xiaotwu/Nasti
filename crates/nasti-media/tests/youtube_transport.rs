@@ -111,9 +111,19 @@ async fn official_music_video_is_matched_strictly() {
     let root = tempfile::tempdir().unwrap();
     let vault = Arc::new(Vault::open(root.path().join("vault")).unwrap());
     let pipe = MediaPipe::start(vec![], vault).await.unwrap();
-    let queen = pipe.youtube_official_video("Bohemian Rhapsody", "Queen").await.unwrap();
+    // No song id: the search alone (D8).
+    let queen = pipe.youtube_official_video("", "Bohemian Rhapsody", "Queen").await.unwrap();
     println!("Bohemian Rhapsody → {queen:?}");
     assert!(queen.is_some_and(|id| id.len() == 11));
-    let classical = pipe.youtube_official_video("Gymnopédie No. 1", "Erik Satie").await.unwrap();
+    // Songs whose videos search shows only covers: found among the artist's own videos (D22).
+    for (song, title, artist, official) in [
+        ("3NNhrqHZqlI", "Lemon", "Kenshi Yonezu", "SX_ViT4Ra7k"),
+        ("m9SMT5ipbxk", "アイドル", "YOASOBI", "ZRtdQ81jPUQ"),
+    ] {
+        let found = pipe.youtube_official_video(song, title, artist).await.unwrap();
+        println!("{title} → {found:?}");
+        assert_eq!(found.as_deref(), Some(official), "{title}");
+    }
+    let classical = pipe.youtube_official_video("", "Gymnopédie No. 1", "Erik Satie").await.unwrap();
     println!("Gymnopédie No. 1 → {classical:?}");
 }

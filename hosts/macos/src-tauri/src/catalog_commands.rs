@@ -597,7 +597,7 @@ pub(crate) async fn catalog_find_music_video(
     // A failed lookup is reported, not cached: the next visit to the video tab asks again.
     let found = state
         .pipe
-        .youtube_official_video(&args.title, &args.artist)
+        .youtube_official_video(&args.video_id, &args.title, &args.artist)
         .await
         .map_err(|error| HostError::from(error.to_string()))?;
     let mut cache = state.music_videos.lock().await;

@@ -23,7 +23,12 @@ pub(crate) struct YoutubeHttp {
     streams: Arc<Mutex<HashMap<String, YoutubeStream>>>,
     /// One resolution at a time per "id/mode": a preload and a play of the same track share it.
     resolving: Arc<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>>,
+    /// Each artist's own videos by artist channel, read once per session for MV lookups.
+    artist_videos: Arc<Mutex<HashMap<String, Arc<Vec<YoutubeSearchHit>>>>>,
 }
+
+/// Artists whose videos are kept; the list is emptied when it is full.
+const ARTIST_VIDEO_CACHE: usize = 64;
 
 /// How long a new address may stay closed (403) before it opens: 12 × 0.7 s ≈ 8 s.
 const PROBE_ATTEMPTS: u32 = 12;
@@ -133,6 +138,7 @@ impl YoutubeHttp {
                 search_slots: Arc::new(tokio::sync::Semaphore::new(2)),
                 streams: Arc::default(),
                 resolving: Arc::default(),
+                artist_videos: Arc::default(),
             })
     }
 
@@ -178,14 +184,15 @@ impl YoutubeHttp {
         })
     }
 
-    async fn music_search(&self, query: &str, section: MusicSection) -> Option<Vec<YoutubeSearchHit>> {
+    /// One request to YouTube Music's web client API; `None` when it fails or answers too much.
+    async fn music_request(&self, url: &str, body: Vec<u8>) -> Option<Vec<u8>> {
         let response = self
             .client
-            .post(youtube_music::SEARCH_URL)
+            .post(url)
             .header("Content-Type", "application/json")
             .header("Origin", "https://music.youtube.com")
             .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")
-            .body(youtube_music::search_body(query, section))
+            .body(body)
             .timeout(Duration::from_secs(10))
             .send()
             .await
@@ -195,13 +202,44 @@ impl YoutubeHttp {
         {
             return None;
         }
-        youtube_music::parse_search(&response.bytes().await.ok()?)
+        response.bytes().await.ok().map(|bytes| bytes.to_vec())
     }
 
-    /// The official music video for a song (decision D8): only an OMV whose artist and title match.
-    /// `Ok(None)` means YouTube Music answered and has none; an error means it could not be asked
-    /// (the search is tried twice), so the answer must not be remembered as "no video".
-    pub(crate) async fn official_video(&self, title: &str, artist: &str) -> io::Result<Option<String>> {
+    async fn music_search(&self, query: &str, section: MusicSection) -> Option<Vec<YoutubeSearchHit>> {
+        let body = self.music_request(youtube_music::SEARCH_URL, youtube_music::search_body(query, section)).await?;
+        youtube_music::parse_search(&body)
+    }
+
+    /// The videos on the page of the artist credited on a song: the song's queue entry names the
+    /// artist, the artist page links its "Videos" list. `None` if any step fails or is missing.
+    async fn artist_videos(&self, video_id: &str) -> Option<Arc<Vec<YoutubeSearchHit>>> {
+        let queue = self.music_request(youtube_music::NEXT_URL, youtube_music::next_body(video_id)).await?;
+        let artist = youtube_music::parse_song_artist(&queue)?;
+        if let Some(known) = self.artist_videos.lock().ok()?.get(&artist) {
+            return Some(known.clone());
+        }
+        let page = self.music_request(youtube_music::BROWSE_URL, youtube_music::browse_body(&artist)).await?;
+        let list = youtube_music::parse_artist_videos_list(&page)?;
+        let videos = self.music_request(youtube_music::BROWSE_URL, youtube_music::browse_body(&list)).await?;
+        let videos = Arc::new(youtube_music::parse_playlist(&videos)?);
+        let mut cache = self.artist_videos.lock().ok()?;
+        if cache.len() >= ARTIST_VIDEO_CACHE {
+            cache.clear();
+        }
+        cache.insert(artist, videos.clone());
+        Some(videos)
+    }
+
+    /// The official music video for a song. First among the videos of the song's own artist
+    /// (decision D22), then by the stricter search match (decision D8): an OMV whose artist and
+    /// title match. `Ok(None)` means YouTube Music answered and has none; an error means it could
+    /// not be asked (the search is tried twice), so the answer must not be remembered as "no video".
+    pub(crate) async fn official_video(&self, video_id: &str, title: &str, artist: &str) -> io::Result<Option<String>> {
+        if youtube_id(video_id) {
+            if let Some(found) = self.artist_videos(video_id).await.and_then(|videos| youtube_music::artist_video_match(&videos, title)) {
+                return Ok(Some(found));
+            }
+        }
         let query = format!("{title} {artist}");
         let mut hits = self.music_search(&query, MusicSection::Videos).await;
         if hits.is_none() {

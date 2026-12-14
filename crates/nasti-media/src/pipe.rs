@@ -294,9 +294,10 @@ impl MediaPipe {
         self.registry.youtube.search(query, filter).await
     }
 
-    /// The official music video of a song, matched strictly (decision D8). `None` when not found.
-    pub async fn youtube_official_video(&self, title: &str, artist: &str) -> io::Result<Option<String>> {
-        self.registry.youtube.official_video(title, artist).await
+    /// The official music video of a song: among its artist's own videos (D22), else matched
+    /// strictly in a search (D8). `None` when not found.
+    pub async fn youtube_official_video(&self, video_id: &str, title: &str, artist: &str) -> io::Result<Option<String>> {
+        self.registry.youtube.official_video(video_id, title, artist).await
     }
 
     /// Read a public playlist without signing in (link preview before subscribing).
