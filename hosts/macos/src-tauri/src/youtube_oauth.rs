@@ -89,7 +89,15 @@ impl YoutubeOAuth {
             .map_err(|_| "无法初始化 Google 授权连接".to_owned())?;
         let session_file = client_file.with_file_name("youtube-session.json");
         let local_session_seen = session_file.exists();
-        let saved = read_local_grant(&session_file)?.filter(|grant| {
+        let (saved, plaintext) = read_local_session(&session_file)?;
+        if plaintext {
+            if let Some(grant) = saved.as_ref() {
+                // A session saved before encryption existed: store it encrypted now. Reading it
+                // already succeeded, so a failure here only leaves the old file in place.
+                let _ = write_session(&session_file, grant);
+            }
+        }
+        let saved = saved.filter(|grant| {
             config
                 .as_ref()
                 .is_some_and(|config| config.id == grant.client_id)
@@ -265,7 +273,7 @@ impl YoutubeOAuth {
             return Err("Google 未能确认授权已撤销，请重试".into());
         }
         // Keep a tombstone so that an inaccessible or old keychain entry cannot be restored.
-        write_private(&self.session_file, b"null")?;
+        write_private(&self.session_file, &session_store::seal(b"null")?)?;
         self.local_session_seen = true;
         self.access = None;
         self.refresh_token = None;
@@ -291,13 +299,14 @@ impl YoutubeOAuth {
     }
 
     async fn save_grant(&self, client_id: &str, token: &str, channel: &str) -> Result<(), String> {
-        let data = serde_json::to_vec(&LocalGrant {
-            client_id: client_id.into(),
-            refresh_token: token.into(),
-            channel_id: channel.into(),
-        })
-        .map_err(|_| "无法编码 Google 会话".to_owned())?;
-        write_private(&self.session_file, &data)?;
+        write_session(
+            &self.session_file,
+            &LocalGrant {
+                client_id: client_id.into(),
+                refresh_token: token.into(),
+                channel_id: channel.into(),
+            },
+        )?;
         if self.use_system_keychain {
             let id = client_id.to_owned();
             let token = token.to_owned();
@@ -356,10 +365,17 @@ impl YoutubeOAuth {
     }
 }
 
+#[cfg(test)]
 fn read_local_grant(path: &Path) -> Result<Option<LocalGrant>, String> {
+    read_local_session(path).map(|(grant, _)| grant)
+}
+
+/// The saved grant, and whether the file held it unencrypted (as before Windows encrypted it).
+/// A file this Windows account cannot decrypt counts as no session, like a missing file.
+fn read_local_session(path: &Path) -> Result<(Option<LocalGrant>, bool), String> {
     let mut file = match std::fs::File::open(path) {
         Ok(file) => file,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok((None, false)),
         Err(_) => return Err("无法读取本地 Google 会话".into()),
     };
     let metadata = file.metadata().map_err(|_| "无法读取会话权限")?;
@@ -378,9 +394,113 @@ fn read_local_grant(path: &Path) -> Result<Option<LocalGrant>, String> {
         .take(CLIENT_FILE_LIMIT + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "无法读取本地 Google 会话")?;
+    let plaintext = !session_store::is_sealed(&bytes);
+    let Some(bytes) = session_store::open(bytes) else {
+        return Ok((None, false));
+    };
     let grant: Option<LocalGrant> =
         serde_json::from_slice(&bytes).map_err(|_| "本地 Google 会话文件无效")?;
-    Ok(grant.filter(|grant| !grant.refresh_token.is_empty() && !grant.channel_id.is_empty()))
+    let grant =
+        grant.filter(|grant| !grant.refresh_token.is_empty() && !grant.channel_id.is_empty());
+    Ok((grant, plaintext))
+}
+
+fn write_session(path: &Path, grant: &LocalGrant) -> Result<(), String> {
+    let data = serde_json::to_vec(grant).map_err(|_| "无法编码 Google 会话".to_owned())?;
+    write_private(path, &session_store::seal(&data)?)
+}
+
+/// How the session file (which holds the refresh token) is stored. On Windows it is encrypted
+/// with DPAPI for the current user, so other accounts cannot read it; macOS keeps the 0600 file
+/// beside its keychain entry.
+#[cfg(target_os = "windows")]
+mod session_store {
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Cryptography::{
+        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
+    };
+
+    const MAGIC: &[u8] = b"NASTI-DPAPI\x01";
+    // Ties the encrypted data to this use, so another blob of the same user cannot stand in.
+    const ENTROPY: &[u8] = b"Nasti YouTube session";
+
+    pub(super) fn is_sealed(bytes: &[u8]) -> bool {
+        bytes.starts_with(MAGIC)
+    }
+
+    pub(super) fn seal(plain: &[u8]) -> Result<Vec<u8>, String> {
+        let sealed = crypt(plain, true).ok_or("无法保存 Google 配置")?;
+        Ok([MAGIC, &sealed].concat())
+    }
+
+    /// The plaintext of a sealed file, or the file itself if it predates encryption.
+    pub(super) fn open(bytes: Vec<u8>) -> Option<Vec<u8>> {
+        match bytes.strip_prefix(MAGIC) {
+            Some(sealed) => crypt(sealed, false),
+            None => Some(bytes),
+        }
+    }
+
+    fn crypt(data: &[u8], protect: bool) -> Option<Vec<u8>> {
+        let input = blob(data);
+        let entropy = blob(ENTROPY);
+        let mut output = CRYPT_INTEGER_BLOB::default();
+        // Current-user scope (no CRYPTPROTECT_LOCAL_MACHINE), never prompting.
+        let result = unsafe {
+            if protect {
+                CryptProtectData(
+                    &input,
+                    None,
+                    Some(&entropy),
+                    None,
+                    None,
+                    CRYPTPROTECT_UI_FORBIDDEN,
+                    &mut output,
+                )
+            } else {
+                CryptUnprotectData(
+                    &input,
+                    None,
+                    Some(&entropy),
+                    None,
+                    None,
+                    CRYPTPROTECT_UI_FORBIDDEN,
+                    &mut output,
+                )
+            }
+        };
+        if result.is_err() || output.pbData.is_null() {
+            return None;
+        }
+        let bytes =
+            unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize) }.to_vec();
+        unsafe {
+            LocalFree(Some(HLOCAL(output.pbData.cast())));
+        }
+        Some(bytes)
+    }
+
+    fn blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {
+        CRYPT_INTEGER_BLOB {
+            cbData: data.len() as u32,
+            pbData: data.as_ptr().cast_mut(),
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+mod session_store {
+    pub(super) fn is_sealed(_: &[u8]) -> bool {
+        false
+    }
+
+    pub(super) fn seal(plain: &[u8]) -> Result<Vec<u8>, String> {
+        Ok(plain.to_vec())
+    }
+
+    pub(super) fn open(bytes: Vec<u8>) -> Option<Vec<u8>> {
+        Some(bytes)
+    }
 }
 
 fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -1048,6 +1168,86 @@ mod tests {
         assert!(oauth.has_session());
         // A revoked grant is not an error here: the caller asks the person to connect again.
         assert!(oauth.access_token().await.unwrap().is_none());
-        tokio::time::timeout(TEST_TIMEOUT, google).await.unwrap().unwrap();
+        tokio::time::timeout(TEST_TIMEOUT, google)
+            .await
+            .unwrap()
+            .unwrap();
+    }
+
+    fn sample_grant() -> LocalGrant {
+        LocalGrant {
+            client_id: "desktop-client".into(),
+            refresh_token: "refresh-secret".into(),
+            channel_id: "channel-a".into(),
+        }
+    }
+
+    #[test]
+    fn a_saved_session_reads_back_and_does_not_show_the_token() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("youtube-session.json");
+        write_session(&path, &sample_grant()).unwrap();
+        let (grant, plaintext) = read_local_session(&path).unwrap();
+        let grant = grant.unwrap();
+        assert!(!plaintext);
+        assert_eq!(grant.refresh_token, "refresh-secret");
+        assert_eq!(grant.channel_id, "channel-a");
+        let stored = std::fs::read(&path).unwrap();
+        let contains = |needle: &[u8]| stored.windows(needle.len()).any(|part| part == needle);
+        if cfg!(target_os = "windows") {
+            assert!(session_store::is_sealed(&stored));
+            assert!(!contains(b"refresh-secret"));
+            assert!(serde_json::from_slice::<serde_json::Value>(&stored).is_err());
+        } else {
+            assert!(contains(b"refresh-secret"));
+        }
+    }
+
+    #[test]
+    fn a_plaintext_session_from_an_older_version_is_read_and_reencrypted() {
+        let directory = tempfile::tempdir().unwrap();
+        let client_path = directory.path().join("youtube-oauth-client.json");
+        write_private(
+            &client_path,
+            br#"{"installed":{"client_id":"desktop-client","client_secret":"desktop-secret"}}"#,
+        )
+        .unwrap();
+        let path = directory.path().join("youtube-session.json");
+        write_private(&path, &serde_json::to_vec(&sample_grant()).unwrap()).unwrap();
+        let (grant, plaintext) = read_local_session(&path).unwrap();
+        assert_eq!(grant.unwrap().refresh_token, "refresh-secret");
+        assert_eq!(plaintext, cfg!(target_os = "windows"));
+
+        let oauth = YoutubeOAuth::new(false, &client_path).unwrap();
+        assert!(oauth.has_session());
+        assert_eq!(oauth.channel(), Some("channel-a"));
+        let (grant, plaintext) = read_local_session(&path).unwrap();
+        assert_eq!(grant.unwrap().refresh_token, "refresh-secret");
+        assert!(!plaintext);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn an_unreadable_encrypted_session_counts_as_signed_out() {
+        let directory = tempfile::tempdir().unwrap();
+        let client_path = directory.path().join("youtube-oauth-client.json");
+        write_private(
+            &client_path,
+            br#"{"installed":{"client_id":"desktop-client","client_secret":"desktop-secret"}}"#,
+        )
+        .unwrap();
+        let path = directory.path().join("youtube-session.json");
+        write_session(&path, &sample_grant()).unwrap();
+        let mut stored = std::fs::read(&path).unwrap();
+        let last = stored.len() - 1;
+        stored[last] ^= 0xff;
+        std::fs::write(&path, &stored).unwrap();
+        assert!(read_local_session(&path).unwrap().0.is_none());
+        std::fs::write(&path, b"NASTI-DPAPI\x01not a dpapi blob").unwrap();
+        assert!(read_local_session(&path).unwrap().0.is_none());
+
+        let oauth = YoutubeOAuth::new(false, &client_path).unwrap();
+        assert!(!oauth.has_session());
+        assert!(oauth.channel().is_none());
     }
 }
