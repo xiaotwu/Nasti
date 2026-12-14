@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Install Nasti and build your library on an Apple Silicon Mac.">
+  <meta name="description" content="Install Nasti and build your library on an Apple Silicon Mac or a Windows 11 PC.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ebe6df" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#222120" media="(prefers-color-scheme: dark)">
@@ -12,7 +12,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://xiaotwu.github.io/Nasti/zh/guide.html">
   <title>Guide · Nasti</title>
   <script src="./theme.js"></script>
-  <link rel="stylesheet" href="./style.css?v=2026-12-02">
+  <link rel="stylesheet" href="./style.css?v=2026-12-13">
 </head>
 <body class="docs">
   <a class="skip" href="#main">Skip to content</a>
@@ -50,12 +50,13 @@
       <nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Nasti</a><span aria-hidden="true">/</span><span>Guide</span></nav>
       <h1 id="document-title">Guide</h1>
       <details class="mobile-toc glass"><summary>On this page</summary><ul><li><a href="#install-nasti">Install Nasti</a></li><li><a href="#build-your-library">Build your library</a></li><li><a href="#youtube-music">Google and YouTube</a></li><li><a href="#listening">Listening</a></li><li><a href="#updates-and-support">Updates and support</a></li></ul></details>
-<p>Install Nasti on an Apple Silicon Mac, connect your YouTube playlists and start listening.</p>
+<p>Install Nasti on an Apple Silicon Mac or a Windows 11 PC (x64), connect your YouTube playlists and start listening.</p>
       <h2 id="install-nasti">Install Nasti</h2>
 <ol>
-<li>Open <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a> and download the Apple Silicon DMG from the latest release.</li>
-<li>Open the disk image, drag Nasti to Applications, then open your installed copy.</li>
-<li>Nasti plays YouTube through <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, which uses <a href="https://deno.com">Deno</a> for YouTube’s player checks. Install both with <a href="https://brew.sh">Homebrew</a>: run <code>brew install yt-dlp deno</code> in Terminal. <strong>Settings → About</strong> shows whether they are ready.</li>
+<li>Open <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a> and download from the latest release: the Apple Silicon DMG for a Mac, or <code>Nasti-x64-setup.exe</code> for Windows.</li>
+<li><strong>Mac:</strong> open the disk image, drag Nasti to Applications, then open your installed copy.</li>
+<li><strong>Windows:</strong> run the installer. It installs Nasti for your account only, without administrator rights, and adds it to the Start menu. The installer isn’t code-signed yet, so Windows may show “Windows protected your PC” the first time: choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+<li>Nasti plays YouTube through <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, which uses <a href="https://deno.com">Deno</a> for YouTube’s player checks. On a Mac, install both with <a href="https://brew.sh">Homebrew</a>: run <code>brew install yt-dlp deno</code> in Terminal. On Windows, run <code>winget install yt-dlp.yt-dlp DenoLand.Deno</code> in Terminal. <strong>Settings → About</strong> shows whether they are ready.</li>
 <li>Nasti opens to an empty archive. The capsule at the top centre opens <strong>Search</strong>, the playlist <strong>Overview</strong> and <strong>Settings</strong>. The round button at the top right is your Google account.</li>
 </ol>
       <h2 id="build-your-library">Build your library</h2>
@@ -73,7 +74,7 @@
 <li><strong>Vault.</strong> Save tracks for offline listening and manage storage in <strong>Settings → Library → Offline Vault</strong>.</li>
 </ul>
       <h2 id="updates-and-support">Updates and support</h2>
-<p>Open <strong>Settings → About</strong> to check for updates where supported, or download a newer version from <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a>. Report a problem on the <a href="https://github.com/xiaotwu/Nasti/issues">project issue tracker</a>. Include your app and macOS versions, and leave private playlist or account details out of public reports.</p>
+<p>Open <strong>Settings → About</strong> to check for updates where supported, or download a newer version from <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a>. Report a problem on the <a href="https://github.com/xiaotwu/Nasti/issues">project issue tracker</a>. Include your app version and your macOS or Windows version, and leave private playlist or account details out of public reports.</p>
     </article>
     <aside class="page-rail">
       <nav aria-label="On this page">

@@ -33,7 +33,7 @@
 
   --blur: 22px;
   --saturate: 130%;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", "Helvetica Neue", sans-serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -411,3 +411,11 @@ button.icon-button { border: 0; background: none; }
 .button.download > svg:first-child { margin-right: 2px; }
 .button .platform { display: inline-grid; place-items: center; }
 .button .platform svg { width: 16px; height: 16px; margin-top: -2px; }
+/* The other platform's download, under the buttons. */
+.other-platform { margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
+.other-platform a { color: var(--ink); }
+/* Over the hero artwork it sits on glass so it stays legible. */
+.hero .other-platform {
+  display: inline-block; padding: 5px 14px; border-radius: var(--radius-pill);
+  background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate)); backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+}

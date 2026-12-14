@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="在搭载 Apple 芯片的 Mac 上安装 Nasti 并建立曲库。">
+  <meta name="description" content="在搭载 Apple 芯片的 Mac 或 Windows 11 电脑上安装 Nasti 并建立曲库。">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ebe6df" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#222120" media="(prefers-color-scheme: dark)">
@@ -12,7 +12,7 @@
   <link rel="alternate" hreflang="en" href="https://xiaotwu.github.io/Nasti/guide.html">
   <title>使用指南 · Nasti</title>
   <script src="../theme.js"></script>
-  <link rel="stylesheet" href="../style.css?v=2026-12-02">
+  <link rel="stylesheet" href="../style.css?v=2026-12-13">
 </head>
 <body class="docs">
   <a class="skip" href="#main">跳到正文</a>
@@ -50,12 +50,13 @@
       <nav class="breadcrumb" aria-label="面包屑导航"><a href="./">Nasti</a><span aria-hidden="true">/</span><span>指南</span></nav>
       <h1 id="document-title">使用指南</h1>
       <details class="mobile-toc glass"><summary>本页目录</summary><ul><li><a href="#install-nasti">安装 Nasti</a></li><li><a href="#build-your-library">建立曲库</a></li><li><a href="#youtube-music">Google 与 YouTube</a></li><li><a href="#listening">播放</a></li><li><a href="#updates-and-support">更新与支持</a></li></ul></details>
-<p>在搭载 Apple 芯片的 Mac 上安装 Nasti，连接你的 YouTube 歌单，开始收听。</p>
+<p>在搭载 Apple 芯片的 Mac 或 Windows 11 电脑（x64）上安装 Nasti，连接你的 YouTube 歌单，开始收听。</p>
       <h2 id="install-nasti">安装 Nasti</h2>
 <ol>
-<li>前往 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a>，下载最新发行版中 Apple Silicon 的 DMG。</li>
-<li>打开磁盘映像，将 Nasti 拖入「应用程序」，然后打开已安装的副本。</li>
-<li>Nasti 通过 <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> 播放 YouTube，yt-dlp 需要 <a href="https://deno.com">Deno</a> 通过 YouTube 的播放校验。请用 <a href="https://brew.sh">Homebrew</a> 安装两者：在「终端」运行 <code>brew install yt-dlp deno</code>。<strong>设置 → 关于</strong>会显示它们是否就绪。</li>
+<li>前往 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a>，从最新发行版下载：Mac 用 Apple Silicon 的 DMG，Windows 用 <code>Nasti-x64-setup.exe</code>。</li>
+<li><strong>Mac：</strong>打开磁盘映像，将 Nasti 拖入「应用程序」，然后打开已安装的副本。</li>
+<li><strong>Windows：</strong>运行安装程序。它只为当前账户安装，不需要管理员权限，并加入开始菜单。安装程序暂未进行代码签名，首次运行时 Windows 可能提示「Windows 已保护你的电脑」：选择<strong>更多信息</strong>，再选<strong>仍要运行</strong>。</li>
+<li>Nasti 通过 <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> 播放 YouTube，yt-dlp 需要 <a href="https://deno.com">Deno</a> 通过 YouTube 的播放校验。Mac 上用 <a href="https://brew.sh">Homebrew</a> 安装两者：在「终端」运行 <code>brew install yt-dlp deno</code>；Windows 上在「终端」运行 <code>winget install yt-dlp.yt-dlp DenoLand.Deno</code>。<strong>设置 → 关于</strong>会显示它们是否就绪。</li>
 <li>首次打开为空档案。顶部正中的胶囊可打开<strong>搜索</strong>、歌单<strong>总览</strong>和<strong>设置</strong>；右上角的圆形按钮是 Google 账号。</li>
 </ol>
       <h2 id="build-your-library">建立曲库</h2>
@@ -73,7 +74,7 @@
 <li><strong>Vault。</strong>把曲目存为离线副本，在<strong>设置 → 曲库 → 离线储藏库 Vault</strong>管理容量。</li>
 </ul>
       <h2 id="updates-and-support">更新与支持</h2>
-<p>如应用支持自动更新，可在<strong>设置 → 关于</strong>检查更新，也可以从 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a> 下载新版。请通过<a href="https://github.com/xiaotwu/Nasti/issues">项目问题区</a>报告问题，注明应用版本及 macOS 版本。请勿在公开报告中附上私人歌单或账号信息。</p>
+<p>如应用支持自动更新，可在<strong>设置 → 关于</strong>检查更新，也可以从 <a href="https://github.com/xiaotwu/Nasti/releases">GitHub Releases</a> 下载新版。请通过<a href="https://github.com/xiaotwu/Nasti/issues">项目问题区</a>报告问题，注明应用版本及 macOS 或 Windows 版本。请勿在公开报告中附上私人歌单或账号信息。</p>
     </article>
     <aside class="page-rail">
       <nav aria-label="本页目录">

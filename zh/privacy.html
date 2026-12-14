@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nasti macOS 音乐播放器的隐私政策。">
+  <meta name="description" content="Nasti 音乐播放器（macOS 与 Windows）的隐私政策。">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ebe6df" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#222120" media="(prefers-color-scheme: dark)">
@@ -12,7 +12,7 @@
   <link rel="alternate" hreflang="en" href="https://xiaotwu.github.io/Nasti/privacy.html">
   <title>Nasti 隐私政策</title>
   <script src="../theme.js"></script>
-  <link rel="stylesheet" href="../style.css?v=2026-12-02">
+  <link rel="stylesheet" href="../style.css?v=2026-12-13">
 </head>
 <body class="docs">
   <a class="skip" href="#main">跳到正文</a>
@@ -49,12 +49,12 @@
     <article class="document" aria-labelledby="document-title">
       <nav class="breadcrumb" aria-label="面包屑导航"><a href="./">Nasti</a><span aria-hidden="true">/</span><span>项目政策</span></nav>
       <h1 id="document-title">Nasti 隐私政策</h1>
-      <p class="effective"><time datetime="2026-12-02">2026 年 12 月 2 日生效</time></p>
+      <p class="effective"><time datetime="2026-12-13">2026 年 12 月 13 日生效</time></p>
       <details class="mobile-toc glass"><summary>本页目录</summary><ul><li><a href="#google-and-youtube-data">Google 和 YouTube 数据</a></li><li><a href="#why-nasti-requests-access">Nasti 请求访问权限的原因</a></li><li><a href="#storage-and-protection">存储和保护</a></li><li><a href="#lyrics">歌词</a></li><li><a href="#sharing-and-service-providers">数据共享与服务提供方</a></li><li><a href="#delete-records-or-revoke-access">删除记录或撤销授权</a></li><li><a href="#contact-and-policy-updates">联系方式与政策更新</a></li></ul></details>
-<p>本政策说明你使用 Nasti macOS 应用或访问其 GitHub Pages 网站时，Nasti 如何处理信息。Nasti 由 <a href="https://github.com/xiaotwu">Tony（@xiaotwu）</a>维护。公开搜索及管理 Vault 副本无需连接 Google 账号。</p>
+<p>本政策说明你在 macOS 或 Windows 上使用 Nasti 应用或访问其 GitHub Pages 网站时，Nasti 如何处理信息。Nasti 由 <a href="https://github.com/xiaotwu">Tony（@xiaotwu）</a>维护。公开搜索及管理 Vault 副本无需连接 Google 账号。</p>
       <h2 id="google-and-youtube-data">Google 和 YouTube 数据</h2>
 <p>Nasti 使用 YouTube API 服务管理 YouTube Music 歌单。账号卡片提供本政策和<a href="./terms.html">使用条款</a>入口。你可在系统浏览器的 Google 同意页面授权 Nasti。公开曲目搜索无需登录。</p>
-<p>你授权后，Google 会将短期有效的授权码返回到你的 Mac。Nasti 仅用它换取一次 OAuth 令牌。Nasti 不请求你的 Google 邮箱或个人资料，也不会接收 Google 密码或访问浏览器中的 Google 会话 Cookie。</p>
+<p>你授权后，Google 会将短期有效的授权码返回到你的电脑。Nasti 仅用它换取一次 OAuth 令牌。Nasti 不请求你的 Google 邮箱或个人资料，也不会接收 Google 密码或访问浏览器中的 Google 会话 Cookie。</p>
 <p>Nasti 从 Google 和 YouTube 接收以下数据。</p>
 <ul>
 <li><strong>授权数据。</strong> Nasti 使用授权码和 OAuth 令牌，在你的授权范围内向 YouTube API 发出请求。</li>
@@ -67,23 +67,23 @@
 <p>YouTube 要求拥有写入权限才能编辑歌单，因此 Nasti 请求 <code>https://www.googleapis.com/auth/youtube.force-ssl</code>。Google 同意页面列出的权限范围比歌单编辑更广。Nasti 用它查询频道、读取歌单并执行你发起的更改，包括创建歌单、编辑详情或可见性、添加或移除条目、调整曲序，以及删除歌单。Nasti 不使用该权限编辑或删除视频、评分、评论或字幕。</p>
 <p>Nasti 对通过 Google API 获得的信息的使用遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>，包括其中的「有限使用」要求。Nasti 将这些数据用于本政策所述的歌单功能。Nasti 不出售 Google 用户数据，也不将其用于广告、用户画像、分析或 AI 训练。</p>
       <h2 id="storage-and-protection">存储和保护</h2>
-<p>Nasti 通过 HTTPS 向 Google 和 YouTube 发送请求。授权回调在你的 Mac 上完成，Nasti 使用 PKCE 保护令牌交换。</p>
+<p>Nasti 通过 HTTPS 向 Google 和 YouTube 发送请求。授权回调在你的电脑上完成，Nasti 使用 PKCE 保护令牌交换。</p>
 <ul>
 <li><strong>授权码。</strong> 只用于交换令牌，不保存到本地曲库。</li>
-<li><strong>访问令牌和刷新令牌。</strong>自 Nasti 0.1.3 起，访问令牌保留在内存中，刷新令牌和频道 ID 保存到本机受保护文件，供重启恢复连接。macOS 也会尝试将刷新令牌写入钥匙串。Nasti 0.1.2 的两个令牌均保留在内存中。</li>
+<li><strong>访问令牌和刷新令牌。</strong>自 Nasti 0.1.3 起，访问令牌保留在内存中，刷新令牌和频道 ID 保存到本机受保护文件，供重启恢复连接。macOS 上只有你的用户账户能读取该文件，Nasti 也会尝试将刷新令牌写入钥匙串；Windows 上 Nasti 用 Windows 数据保护（DPAPI）加密该文件，只有你的 Windows 账户能读取。Nasti 0.1.2 的两个令牌均保留在内存中。</li>
 <li><strong>歌单快照。</strong>自 Nasti 0.1.3 起，歌单元数据和条目 ID 保存到本机 SQLite。同步会刷新快照，临时网络或令牌刷新错误会保留有效期内的上一次快照。快照须在 30 天内刷新，过期记录由应用清理。0.1.2 的快照仅保留在当前会话。选择歌单时只载入歌单资料，只有主动请求保存时才写入 Vault 离线副本。</li>
 </ul>
-<p>偏好和 Vault 副本保留在你的 Mac 本机。公开搜索以及查找曲目的官方 MV 时，Nasti 会把搜索词或歌名与歌手发送给 YouTube Music。播放地址由本地安装的 yt-dlp 解析，只获取你请求所需的媒体。</p>
+<p>偏好和 Vault 副本保留在你的电脑本机。公开搜索以及查找曲目的官方 MV 时，Nasti 会把搜索词或歌名与歌手发送给 YouTube Music。播放地址由本地安装的 yt-dlp 解析，只获取你请求所需的媒体。</p>
       <h2 id="lyrics">歌词</h2>
 <p>打开曲目时，Nasti 依次向三个服务查询歌词：<a href="https://lrclib.net">LRCLIB</a>、YouTube Music、网易云音乐（<a href="https://music.163.com">music.163.com</a>）。Nasti 只发送歌名、歌手、专辑和时长，向 YouTube Music 查询时另发送视频 ID；不会向这些服务发送你的 Google 账号信息、令牌或歌单详情。</p>
-<p>已找到的歌词（以及翻译）会保存在本机的缓存文件夹（<code>~/.nasti/cache</code>）中，下次打开同一首歌时立即显示、离线也能看。保存的歌词最多保留 90 天（「没有歌词」的结果保留 3 天），不含任何账号数据；删除该文件夹即可清除，歌词页的<strong>重新查找</strong>会替换已保存的结果。</p>
+<p>已找到的歌词（以及翻译）会保存在本机的缓存文件夹（macOS 为 <code>~/.nasti/cache</code>，Windows 为 <code>%USERPROFILE%\.nasti\cache</code>）中，下次打开同一首歌时立即显示、离线也能看。保存的歌词最多保留 90 天（「没有歌词」的结果保留 3 天），不含任何账号数据；删除该文件夹即可清除，歌词页的<strong>重新查找</strong>会替换已保存的结果。</p>
       <h2 id="sharing-and-service-providers">数据共享与服务提供方</h2>
 <ul>
-<li><strong>Google 和 YouTube</strong> 直接接收来自你 Mac 的 OAuth、歌单、公开搜索、歌词和媒体请求。Google 和 YouTube 按照 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>处理其服务产生的数据和浏览器 Cookie。</li>
-<li><strong>LRCLIB 和网易云音乐</strong> 直接接收来自你 Mac 的上述歌词查询，并按各自的政策处理这些请求。</li>
+<li><strong>Google 和 YouTube</strong> 直接接收来自你电脑的 OAuth、歌单、公开搜索、歌词和媒体请求。Google 和 YouTube 按照 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>处理其服务产生的数据和浏览器 Cookie。</li>
+<li><strong>LRCLIB 和网易云音乐</strong> 直接接收来自你电脑的上述歌词查询，并按各自的政策处理这些请求。</li>
 <li><strong>GitHub</strong> 托管本网站及应用发行文件。检查或下载更新时，应用会连接 GitHub。GitHub 按其<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">隐私声明</a>处理对这些服务的请求。</li>
 </ul>
-<p>Nasti 没有接收 Google 令牌或歌单快照的应用服务器。授权、歌单、公开搜索与媒体请求从你的 Mac 直接发送给 Google 和 YouTube。GitHub 用于项目网站和应用更新。</p>
+<p>Nasti 没有接收 Google 令牌或歌单快照的应用服务器。授权、歌单、公开搜索与媒体请求从你的电脑直接发送给 Google 和 YouTube。GitHub 用于项目网站和应用更新。</p>
 <p>本网站在你的浏览器中保存所选主题。站内搜索在浏览器中运行，搜索词不会发送给 Nasti。Nasti 未在本网站添加广告或分析脚本。</p>
       <h2 id="delete-records-or-revoke-access">删除记录或撤销授权</h2>
 <ol>
@@ -91,7 +91,7 @@
 <li>在账号菜单选择<strong>断开连接</strong>可撤销访问。Google 确认后，Nasti 会清除本机账号会话及该账号的歌单快照。订阅与 Vault 副本可分别移除。</li>
 <li>也可以在<a href="https://myaccount.google.com/permissions">Google 账号权限</a>查看或撤销授权。</li>
 </ol>
-<p>如需从 YouTube 删除所选歌单，在曲库总览使用单独的<strong>删除歌单</strong>操作。移除 Vault 中的本地副本可释放 Mac 上的存储空间。</p>
+<p>如需从 YouTube 删除所选歌单，在曲库总览使用单独的<strong>删除歌单</strong>操作。移除 Vault 中的本地副本可释放电脑上的存储空间。</p>
       <h2 id="contact-and-policy-updates">联系方式与政策更新</h2>
 <p>如有疑问、投诉，或需要协助删除数据，请<a href="https://github.com/xiaotwu/Nasti/issues/new">通过 Nasti 问题跟踪页面联系 Tony</a>。GitHub Issues 中的报告会公开显示。请勿在报告中填写账号详情、私人歌单内容、密码、授权码或令牌。</p>
 <p>本政策版本以上方的生效日期为准。如果 Nasti 将 Google 用户数据用于新的目的，或需要访问更多 Google 用户数据，应用会在实施该变更前征求你对更新后政策的同意。</p>
