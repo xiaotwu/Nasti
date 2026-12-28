@@ -32,6 +32,8 @@
   import VaultDrawer from "../pages/vault/VaultDrawer.svelte";
   import VaultPage from "../pages/vault/VaultPage.svelte";
   import Notices from "./Notices.svelte";
+  import PhonePairing from "./PhonePairing.svelte";
+  import { phoneLink } from "../state/link.svelte";
   import Boot from "./Boot.svelte";
   import { boot } from "../state/boot.svelte";
   import { vault } from "../state/vault.svelte";
@@ -76,6 +78,7 @@
     if (output) void backend.playback.setOutput(output).catch(() => {});
     watchSession();
     void backend.playback.onRemoteSkip(direction => void (direction === "next" ? playback.next() : playback.previous()));
+    void phoneLink.restore(); // Decision D36
     ready = true;
   });
 
@@ -186,6 +189,7 @@
     {#if ui.panel === "search"}<SearchPanel />{/if}
     {#if ui.panel === "vault"}<VaultDrawer />{/if}
     <Notices />
+    <PhonePairing />
 
     {#if preview}<PreviewToolbar />{/if}
     {#if desktop && isWindows}<WindowControls />{/if}

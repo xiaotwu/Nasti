@@ -15,8 +15,9 @@ export function archiveColumnSpacing(homeWeight: number) {
   return COLUMN_SPACING + .13 * homeWeight;
 }
 
-export function archiveRowSpacing(homeWeight: number) {
-  return ROW_SPACING * (1 + .18 * homeWeight);
+/** `gap`: `HomeView.gap`, the extra space on home. */
+export function archiveRowSpacing(homeWeight: number, gap: number) {
+  return ROW_SPACING * (1 + gap * homeWeight);
 }
 
 export function archiveLanePlacement(lane: number, panLane: number, homeWeight: number) {

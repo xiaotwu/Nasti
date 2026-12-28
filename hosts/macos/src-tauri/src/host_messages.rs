@@ -99,6 +99,7 @@ fn refill(template: &str, parts: impl Iterator<Item = String>) -> String {
 
 /// Chinese message → English. `{…}` marks a filled-in part (its name does not matter).
 const MESSAGES: &[(&str, &str)] = &[
+    ("无法开启 iPhone 连接：{error}", "The iPhone link could not be turned on: {error}"),
     // Library and playlists
     ("曲库数据库操作失败：{0}", "The library database failed: {0}"),
     ("YouTube 歌单超过会话快照容量", "This YouTube playlist is larger than a snapshot can hold."),
@@ -142,6 +143,8 @@ const MESSAGES: &[(&str, &str)] = &[
     ("YouTube 已保存更改，列表暂未更新。请刷新歌单确认。", "YouTube saved the change, but the list hasn’t caught up. Refresh the playlist to check."),
     ("YouTube 已保存更改，本地更新失败。{error}", "YouTube saved the change, but updating the local copy failed. {error}"),
     ("YouTube 已删除歌单，本地副本清理失败。{error}", "YouTube deleted the playlist, but removing the local copy failed. {error}"),
+    ("尚未配置 Google 登录客户端", "No Google sign-in client is configured."),
+    ("Google 登录客户端 ID 无效", "The Google sign-in client ID is invalid."),
     ("部分订阅歌单已改为非公开", "Some subscribed playlists are no longer public."),
     ("只能订阅他人的公开或不公开列出的 YouTube 歌单", "You can only subscribe to other people’s public or unlisted YouTube playlists."),
     // Media, search and playback
@@ -338,11 +341,11 @@ mod tests {
     fn host_errors_serialize_in_the_interface_language() {
         // One test owns the global language switch, so both cases run in order.
         let error = HostError::from("音量值无效");
-        Language::set_current_for_test(Language::Chinese);
+        Language::set_current(Language::Chinese);
         assert_eq!(serde_json::to_string(&error).unwrap(), "\"音量值无效\"");
-        Language::set_current_for_test(Language::English);
+        Language::set_current(Language::English);
         assert_eq!(serde_json::to_string(&error).unwrap(), "\"Invalid volume.\"");
-        Language::set_current_for_test(Language::Chinese);
+        Language::set_current(Language::Chinese);
     }
 
     /// Text that is not a message from a command: native menus and the sign-in page (already
@@ -358,7 +361,7 @@ mod tests {
     fn every_chinese_message_has_an_english_version() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut files = Vec::new();
-        for dir in ["src", "src/playback_windows", "../../../crates/nasti-library/src", "../../../crates/nasti-media/src"] {
+        for dir in ["src", "src/playback_windows", "../../../crates/nasti-account/src", "../../../crates/nasti-library/src", "../../../crates/nasti-media/src"] {
             for entry in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
                 let path = entry.path();
                 let name = path.file_name().unwrap().to_string_lossy().into_owned();

@@ -1,4 +1,4 @@
-use crate::ui_locale::Language;
+use crate::Language;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use reqwest::{Client, StatusCode, Url};
@@ -36,6 +36,21 @@ pub(crate) struct YoutubeOAuth {
     local_session_seen: bool,
     refresh_token: Option<String>,
     access: Option<AccessToken>,
+    /// Sign-in under way in a browser the host shows (`begin`, then `finish`).
+    pending: Option<PendingConsent>,
+    consent: Url,
+}
+
+struct PendingConsent {
+    redirect: Url,
+    state: String,
+    verifier: String,
+}
+
+/// Where a host's own browser window starts, and the address scheme that ends it.
+pub struct ConsentPage {
+    pub url: Url,
+    pub callback_scheme: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -79,7 +94,17 @@ struct OAuthError {
 
 impl YoutubeOAuth {
     pub(crate) fn new(use_system_keychain: bool, client_file: &Path) -> Result<Self, String> {
-        let config = DesktopClient::load(client_file)?;
+        Self::open(DesktopClient::load(client_file)?, use_system_keychain, client_file)
+    }
+
+    /// A mobile app's client: no secret, and Google returns to a scheme of the app's own.
+    pub(crate) fn for_app(client_id: &str, folder: &Path) -> Result<Self, String> {
+        let id = client_id.trim();
+        let config = (!id.is_empty()).then(|| DesktopClient { id: id.to_owned(), secret: None });
+        Self::open(config, false, &folder.join("youtube-oauth-client.json"))
+    }
+
+    fn open(config: Option<DesktopClient>, use_system_keychain: bool, client_file: &Path) -> Result<Self, String> {
         let client = Client::builder()
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
@@ -114,7 +139,17 @@ impl YoutubeOAuth {
             channel: saved.as_ref().map(|grant| grant.channel_id.clone()),
             refresh_token: saved.map(|grant| grant.refresh_token),
             access: None,
+            pending: None,
+            consent: Url::parse(CONSENT_URL).expect("constant Google consent page"),
         })
+    }
+
+    /// Tests only: a stand-in for Google's sign-in and token servers.
+    #[cfg(feature = "test-server")]
+    pub(crate) fn use_server(&mut self, origin: &Url) {
+        self.client = Client::builder().no_proxy().build().expect("plain client");
+        self.api_origin = origin.clone();
+        self.consent = origin.join("consent").expect("fixed test path");
     }
 
     pub(crate) fn configured(&self) -> bool {
@@ -182,16 +217,48 @@ impl YoutubeOAuth {
         let redirect = Url::parse(&format!("http://{address}{CALLBACK_PATH}")).unwrap();
         let verifier = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
         let state = Uuid::new_v4().simple().to_string();
-        let browser_url = consent_url(&config.id, &redirect, &state, &verifier);
+        let browser_url = consent_url(&self.consent, &config.id, &redirect, &state, &verifier);
         open(&browser_url)?;
         let code = receive_code(listener, &redirect, &state, Language::current()).await?;
+        self.exchange(&code, &verifier, &redirect).await
+    }
+
+    /// Start signing in through a browser window of the host's. Starting again drops the last try.
+    pub(crate) fn begin(&mut self) -> Result<ConsentPage, String> {
+        let config = self.config.as_ref().ok_or("尚未配置 Google 登录客户端")?;
+        let callback_scheme = format!(
+            "com.googleusercontent.apps.{}",
+            config.id.strip_suffix(".apps.googleusercontent.com").ok_or("Google 登录客户端 ID 无效")?
+        );
+        let redirect = Url::parse(&format!("{callback_scheme}:/oauth2redirect"))
+            .map_err(|_| "Google 登录客户端 ID 无效")?;
+        let verifier = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+        let state = Uuid::new_v4().simple().to_string();
+        let url = consent_url(&self.consent, &config.id, &redirect, &state, &verifier);
+        self.pending = Some(PendingConsent { redirect, state, verifier });
+        Ok(ConsentPage { url, callback_scheme })
+    }
+
+    /// Complete `begin` with the address the browser window ended on.
+    pub(crate) async fn finish(&mut self, callback: &str) -> Result<(), String> {
+        let pending = self.pending.take().ok_or("无效的授权回调。")?;
+        let callback = Url::parse(callback).map_err(|_| "无效的授权回调。")?;
+        if callback.scheme() != pending.redirect.scheme() || callback.path() != pending.redirect.path() {
+            return Err("无效的授权回调。".into());
+        }
+        let code = callback_code(&callback, &pending.state).ok_or("无效的授权回调。")??;
+        self.exchange(&code, &pending.verifier, &pending.redirect).await
+    }
+
+    async fn exchange(&mut self, code: &str, verifier: &str, redirect: &Url) -> Result<(), String> {
+        let config = self.config.as_ref().ok_or("缺少 Google OAuth 客户端")?;
         let reply = self
             .request_tokens(
                 config,
                 &[
                     ("grant_type", "authorization_code"),
-                    ("code", &code),
-                    ("code_verifier", &verifier),
+                    ("code", code),
+                    ("code_verifier", verifier),
                     ("redirect_uri", redirect.as_str()),
                 ],
             )
@@ -489,7 +556,38 @@ mod session_store {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/// iOS: the grant itself lives in the Keychain, readable once the phone was unlocked after a
+/// restart (so playback in the background can renew access) and never leaving this device. The
+/// file only says that it is there; deleting the app removes the file, so a reinstall starts signed out.
+#[cfg(target_os = "ios")]
+mod session_store {
+    use security_framework::access_control::{ProtectionMode, SecAccessControl};
+    use security_framework::passwords::{get_generic_password, set_generic_password_options, PasswordOptions};
+
+    const MARK: &[u8] = b"NASTI-KEYCHAIN\x01";
+    const SERVICE: &str = "dev.nasti.ios.youtube-session";
+    const ACCOUNT: &str = "google";
+
+    pub(super) fn is_sealed(bytes: &[u8]) -> bool {
+        bytes == MARK
+    }
+
+    pub(super) fn seal(plain: &[u8]) -> Result<Vec<u8>, String> {
+        let access = SecAccessControl::create_with_protection(
+            Some(ProtectionMode::AccessibleAfterFirstUnlockThisDeviceOnly), 0)
+            .map_err(|_| "无法将 Google 授权保存在钥匙串")?;
+        let mut options = PasswordOptions::new_generic_password(SERVICE, ACCOUNT);
+        options.set_access_control(access);
+        set_generic_password_options(plain, options).map_err(|_| "无法将 Google 授权保存在钥匙串")?;
+        Ok(MARK.to_vec())
+    }
+
+    pub(super) fn open(bytes: Vec<u8>) -> Option<Vec<u8>> {
+        is_sealed(&bytes).then(|| get_generic_password(SERVICE, ACCOUNT).ok()).flatten()
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "ios")))]
 mod session_store {
     pub(super) fn is_sealed(_: &[u8]) -> bool {
         false
@@ -606,9 +704,9 @@ fn env_value(name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-fn consent_url(client_id: &str, redirect: &Url, state: &str, verifier: &str) -> Url {
+fn consent_url(page: &Url, client_id: &str, redirect: &Url, state: &str, verifier: &str) -> Url {
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-    let mut url = Url::parse(CONSENT_URL).unwrap();
+    let mut url = page.clone();
     url.query_pairs_mut().extend_pairs([
         ("client_id", client_id),
         ("redirect_uri", redirect.as_str()),
@@ -677,7 +775,11 @@ fn parse_callback(line: &str, redirect: &Url, state: &str) -> Option<Result<Stri
     if path.split_once('?')?.0 != CALLBACK_PATH {
         return None;
     }
-    let url = redirect.join(path).ok()?;
+    callback_code(&redirect.join(path).ok()?, state)
+}
+
+/// The code Google returned with, if the address answers our own request (`state`).
+fn callback_code(url: &Url, state: &str) -> Option<Result<String, String>> {
     let value = |key: &str| {
         let mut matches = url
             .query_pairs()
@@ -854,6 +956,8 @@ mod tests {
             channel: None,
             refresh_token: None,
             access: None,
+            pending: None,
+            consent: Url::parse(CONSENT_URL).unwrap(),
         };
         (oauth, server)
     }
@@ -964,7 +1068,7 @@ mod tests {
     fn consent_derives_pkce_challenge_without_sending_the_verifier() {
         let redirect = Url::parse("http://127.0.0.1:49152/").unwrap();
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
-        let url = consent_url("client-id", &redirect, "expected-state", verifier);
+        let url = consent_url(&Url::parse(CONSENT_URL).unwrap(), "client-id", &redirect, "expected-state", verifier);
         let params = url
             .query_pairs()
             .collect::<std::collections::HashMap<_, _>>();
@@ -1250,5 +1354,39 @@ mod tests {
         let oauth = YoutubeOAuth::new(false, &client_path).unwrap();
         assert!(!oauth.has_session());
         assert!(oauth.channel().is_none());
+    }
+
+    #[tokio::test]
+    async fn an_app_signs_in_through_its_own_scheme_without_a_secret() {
+        let (mut oauth, server) = mock_google(vec![("200 OK", FIRST_GRANT)]).await;
+        assert!(oauth.begin().is_err(), "a client ID Google did not issue has no return scheme");
+        oauth.config = Some(DesktopClient { id: "123-abc.apps.googleusercontent.com".into(), secret: None });
+        let first = oauth.begin().unwrap();
+        let page = oauth.begin().unwrap();
+        assert_eq!(page.callback_scheme, "com.googleusercontent.apps.123-abc");
+        let sent: HashMap<_, _> = page.url.query_pairs().into_owned().collect();
+        assert_eq!(sent["redirect_uri"], "com.googleusercontent.apps.123-abc:/oauth2redirect");
+        assert_eq!(sent["code_challenge_method"], "S256");
+        let state = |page: &ConsentPage| page.url.query_pairs().find(|(name, _)| name == "state").unwrap().1.into_owned();
+        let reply = |state: &str, rest: &str| format!("com.googleusercontent.apps.123-abc:/oauth2redirect?state={state}&{rest}");
+
+        // Another request's state, a refusal and a second use all end the attempt.
+        let current = state(&page);
+        assert!(oauth.finish(&reply(&state(&first), "code=stolen")).await.is_err());
+        assert!(oauth.finish(&reply(&current, "code=late")).await.is_err());
+        let refused = state(&oauth.begin().unwrap());
+        assert_eq!(oauth.finish(&reply(&refused, "error=access_denied")).await.unwrap_err(), "未授予 Google 歌单权限");
+        oauth.begin().unwrap();
+        assert!(oauth.finish("https://example.com/oauth2redirect?code=x").await.is_err());
+
+        let good = state(&oauth.begin().unwrap());
+        oauth.finish(&reply(&good, "code=the-code")).await.unwrap();
+        assert_eq!(oauth.access_token().await.unwrap().as_deref(), Some("first-access"));
+        let requests = server.await.unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].form["code"], "the-code");
+        assert_eq!(requests[0].form["redirect_uri"], "com.googleusercontent.apps.123-abc:/oauth2redirect");
+        assert!(!requests[0].form.contains_key("client_secret"));
+        assert!(requests[0].form["code_verifier"].len() >= 43);
     }
 }

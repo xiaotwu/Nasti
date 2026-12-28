@@ -76,6 +76,15 @@ impl YoutubeApi {
         })
     }
 
+    /// Tests only: `base_url` stands in for YouTube's API.
+    #[cfg(feature = "test-server")]
+    pub fn for_test_server(base_url: &str) -> Result<Self, YoutubeError> {
+        Ok(Self {
+            client: client_builder().no_proxy().build()?,
+            base_url: base_url.into(),
+        })
+    }
+
     pub async fn channel_id(&self, token: &str) -> Result<String, YoutubeError> {
         let response: Page<ResourceId> =
             read_json(self.request(Method::GET, "channels", token)?.query(&[

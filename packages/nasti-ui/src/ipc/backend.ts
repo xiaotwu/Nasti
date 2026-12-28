@@ -11,6 +11,26 @@ export type {
  * Everything the UI needs from the host. Two implementations share this shape:
  * `desktop` (Tauri commands) and `preview` (browser, mock YouTube library).
  */
+export interface PhoneDevice { id: string; name: string }
+
+export type LinkEvent =
+  | { kind: "pairing"; name: string; code: string }
+  | { kind: "pairingOver" }
+  | { kind: "connected"; count: number }
+  | { kind: "message"; message: Record<string, unknown> };
+
+/** The iPhone's link to this Mac (decision D36). */
+export interface LinkBackend {
+  setEnabled(enabled: boolean): Promise<void>;
+  /** What plays, for every connected phone. */
+  publish(state: object): Promise<void>;
+  /** Whether the codes match and the phone may come in. */
+  answer(allow: boolean): Promise<void>;
+  devices(): Promise<PhoneDevice[]>;
+  forget(id: string): Promise<void>;
+  onEvent(handler: (event: LinkEvent) => void): Promise<() => void>;
+}
+
 export interface Backend {
   readonly kind: "desktop" | "preview";
   app: {
@@ -52,6 +72,8 @@ export interface Backend {
     /** Zero-based position within the playlist. */
     moveEntry(playlistId: string, entryId: string, position: number): Promise<void>;
   };
+  /** Null where there is none (Windows, the browser preview). */
+  link: LinkBackend | null;
   search(query: string, filter: "all" | "songs" | "videos" | "playlists"): Promise<SearchResults>;
   /** Offline copies kept by Nasti (design §13). Sizes are bytes of managed media files. */
   vault: {

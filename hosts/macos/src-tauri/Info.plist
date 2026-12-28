@@ -7,5 +7,11 @@
     <key>NSAllowsLocalNetworking</key>
     <true/>
   </dict>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_nasti._tcp</string>
+  </array>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>让同一网络中的 iPhone 找到这台 Mac，用来接力和遥控播放。</string>
 </dict>
 </plist>

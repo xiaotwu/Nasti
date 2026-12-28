@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { PlaylistColumn, ThemeVariant, TrackItem } from "../../../contracts/ipc-commands";
+import type { HomeView, LabelStyle } from "./home-view";
 import type { PlaylistOccurrence } from "../../../contracts/scene-bridge";
 import {
   ARCHIVE_ROWS, ARCHIVE_LABEL_INSET, ARCHIVE_LABEL_X, HOME_PRIMARY_ROWS,
@@ -82,6 +83,7 @@ class FaceAtlas {
   constructor(
     private readonly covers: CoverImages,
     private theme: ThemeVariant,
+    private readonly style: LabelStyle,
     private readonly invalidate: () => void,
   ) {
     this.draw(0);
@@ -98,7 +100,7 @@ class FaceAtlas {
       this.uploaded = true;
     }
     for (const [index, { track, raised, cover }] of this.pending) {
-      paintArchiveLabel(this.tile.context, 0, 0, TILE_WIDTH, TILE_HEIGHT, this.theme, track, raised, cover);
+      paintArchiveLabel(this.tile.context, 0, 0, TILE_WIDTH, TILE_HEIGHT, this.theme, this.style, track, raised, cover);
       // The atlas texture is flipped (flipY), so a tile's row counts up from the bottom.
       this.position.set(index % TILES_PER_ROW * TILE_WIDTH,
         ATLAS_SIZE - (Math.floor(index / TILES_PER_ROW) + 1) * TILE_HEIGHT);
@@ -217,8 +219,8 @@ export class ArchiveRenderer {
   private keys = new WeakMap<TrackItem, string>();
   private readonly hoverLifts = new Map<string, number>();
 
-  constructor(covers: CoverImages, private theme: ThemeVariant, invalidate: () => void) {
-    this.atlas = new FaceAtlas(covers, theme, invalidate);
+  constructor(covers: CoverImages, private theme: ThemeVariant, private readonly view: HomeView, invalidate: () => void) {
+    this.atlas = new FaceAtlas(covers, theme, view.label, invalidate);
     this.face = new THREE.MeshBasicMaterial({ map: this.atlas.texture, toneMapped: false, alphaTest: .24, transparent: true, depthWrite: false });
     this.face.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
@@ -273,6 +275,7 @@ export class ArchiveRenderer {
 
   update(camera: THREE.PerspectiveCamera, frame: ArchiveRenderFrame) {
     const { columns, pan, selected, hover, time, idle, dt } = frame;
+    const { label } = this.view;
     const hasPlayableColumns = columns.some((column) => column.tracks.length > 0);
     this.visible.length = 0;
     const palette = cassettePalette(this.theme);
@@ -291,7 +294,7 @@ export class ArchiveRenderer {
     if (columns.length > 0 || frame.libraryLoaded) {
       const mainLane = Math.round(pan.lane);
       const centerRow = Math.round(pan.row);
-      const rowSpacing = archiveRowSpacing(frame.homeWeight);
+      const rowSpacing = archiveRowSpacing(frame.homeWeight, this.view.gap);
       const inView = new Set<string>();
       const field = (cell: ArchiveCell) => archiveHeight(cell, selected, time, idle, frame.homeWeight);
       const heightAt = (cell: ArchiveCell) => {
@@ -330,7 +333,7 @@ export class ArchiveRenderer {
             this.keys.set(item.track, key);
           }
           const raised = active || (hasPlayableColumns && sameCell(cell, hover));
-          const rise = rowSpacing * (camera.position.y - y - CASE_HEIGHT * scale / 2) / Math.max(1, camera.position.z - z);
+          const rise = (label.clearOfFront ? rowSpacing - CASE_DEPTH * scale : rowSpacing) * (camera.position.y - y - CASE_HEIGHT * scale / 2) / Math.max(1, camera.position.z - z);
           const clearance = THREE.MathUtils.clamp(y + lowered - heightAt({ lane, row: row + 1 }) + rise, .17, .98);
           const tilt = !active && frame.homeWeight > 0
             ? (field({ lane, row: row + .5 }) - field({ lane, row: row - .5 })) * .024 * frame.homeWeight : 0;
@@ -369,7 +372,7 @@ export class ArchiveRenderer {
       if (track && active) this.mark(marked++, x - 2.17 * scale, labelY, labelZ, tilt, "#c6a06a");
       if (playing && this.visible[index] === playingSlot) this.mark(marked++, x + 1.95 * scale, labelY, labelZ, tilt, "#48ad7b");
       if (key && this.labels.visible) {
-        this.matrix.makeRotationX(tilt).scale(this.scaleVector.set(scale, Math.min((raised ? 1.06 : .54) * scale, clearance / .60), 1));
+        this.matrix.makeRotationX(tilt).scale(this.scaleVector.set(scale, Math.min((raised ? label.raised : label.flat) * scale, clearance / .60), 1));
         this.matrix.setPosition(x + ARCHIVE_LABEL_X * scale, labelY, labelZ);
         this.labels.setMatrixAt(labelled, this.matrix);
         this.atlas.writeRegion(key, this.regions, labelled++);

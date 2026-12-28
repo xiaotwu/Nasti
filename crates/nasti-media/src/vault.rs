@@ -48,6 +48,8 @@ pub struct Vault {
     staging_is_atomic: bool,
     write_lock: Mutex<()>,
     playing_copies: StdMutex<HashMap<String, Weak<VaultCopy>>>,
+    /// The limit until one is chosen, and the highest that can be.
+    limits: (u64, u64),
 }
 
 struct VaultCopy {
@@ -141,7 +143,14 @@ impl Vault {
             staging_is_atomic,
             write_lock: Mutex::new(()),
             playing_copies: StdMutex::new(HashMap::new()),
+            limits: (DEFAULT_LIMIT, MAX_LIMIT),
         })
+    }
+
+    /// Another host's limits: what applies until one is chosen, and the highest that can be.
+    pub fn with_limits(mut self, default: u64, max: u64) -> Self {
+        self.limits = (default, max);
+        self
     }
 
     pub fn path(&self, id: &str, mode: &str) -> Option<PathBuf> {
@@ -177,8 +186,13 @@ impl Vault {
         Ok(self.scan()?.1)
     }
 
+    /// The limit and what is stored, without waiting for a download to finish.
+    pub fn contents(&self) -> Result<(u64, Vec<(String, u64)>), VaultError> {
+        Ok((self.limit()?, self.scan()?.1))
+    }
+
     pub fn set_limit(&self, limit: u64) -> Result<(), VaultError> {
-        if limit > MAX_LIMIT {
+        if limit > self.limits.1 {
             return Err(VaultError::LimitTooHigh);
         }
         let _guard = self.write_lock.blocking_lock();
@@ -327,7 +341,7 @@ impl Vault {
         let mut paired_audio = None;
         let mut video_name = VIDEO;
         if include_video && self.path(key, "video").is_none() {
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "ios"))]
             if let Ok((image, sound)) = http.resolve_video(id).await {
                 video = Some(image);
                 paired_audio = sound;
@@ -444,16 +458,20 @@ impl Vault {
             .ok_or(VaultError::InvalidId)
     }
 
-    fn read_stats(&self) -> Result<(u64, u64, usize), VaultError> {
-        let limit = match fs::read_to_string(self.root.join(LIMIT)) {
-            Ok(value) => value
+    fn limit(&self) -> Result<u64, VaultError> {
+        match fs::read_to_string(self.root.join(LIMIT)) {
+            Ok(value) => Ok(value
                 .trim()
                 .parse::<u64>()
                 .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?
-                .min(MAX_LIMIT),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => DEFAULT_LIMIT,
-            Err(error) => return Err(error.into()),
-        };
+                .min(self.limits.1)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(self.limits.0),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn read_stats(&self) -> Result<(u64, u64, usize), VaultError> {
+        let limit = self.limit()?;
         let (used, items) = self.scan()?;
         Ok((used, limit, items.len()))
     }

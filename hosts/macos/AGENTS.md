@@ -8,8 +8,7 @@ native playback, sign-in, updates. The directory keeps its name; platform code s
 
 ```
 src-tauri/src/catalog_commands.rs   library, search, lyrics, Vault, preload commands
-src-tauri/src/youtube_commands.rs   Google account and YouTube playlist commands
-src-tauri/src/youtube_oauth.rs      desktop OAuth (system browser, loopback, PKCE)
+src-tauri/src/youtube_commands.rs   Google account and YouTube playlist command (the work is in crates/nasti-account)
 src-tauri/src/playback.rs           bridge to the native player
 src-tauri/native/playback.m         AVPlayer, Now Playing / Control Center, outputs
 src-tauri/src/playback_windows/     Windows player: Symphonia decode, WASAPI output, sound, spectrum, SMTC

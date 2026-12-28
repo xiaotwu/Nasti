@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import type { YoutubeReply, YoutubeRequest } from "../../../../contracts/ipc-commands";
-import type { Backend } from "./backend";
+import type { Backend, LinkEvent } from "./backend";
 import { language } from "../i18n";
 import { isWindows } from "../state/platform";
 
@@ -66,6 +66,14 @@ export function desktopBackend(): Backend {
       },
       async removeEntry(playlistId, entryId) { await youtube({ action: "remove", playlistId, entryId }); },
       async moveEntry(playlistId, entryId, position) { await youtube({ action: "move", playlistId, entryId, position }); },
+    },
+    link: isWindows ? null : {
+      setEnabled: enabled => command("link_set_enabled", { enabled }),
+      publish: state => command("link_publish", state),
+      answer: allow => command("link_answer", { allow }),
+      devices: () => command("link_devices"),
+      forget: id => command("link_forget", { id }),
+      onEvent: handler => listen<LinkEvent>("phone-link", event => handler(event.payload)),
     },
     search: (query, filter) => command("catalog_search", { query, filter }),
     lyrics: lookup => command("lyrics_lookup", lookup),

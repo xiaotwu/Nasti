@@ -17,13 +17,15 @@ use std::{
     collections::HashMap,
     io,
     io::SeekFrom,
+    net::SocketAddr,
     path::PathBuf,
     pin::Pin,
     sync::{Arc, Mutex, OnceLock, RwLock},
+    time::Duration,
 };
 use tokio::fs::File;
-use tokio::io::{AsyncReadExt, AsyncSeekExt};
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
@@ -102,7 +104,7 @@ impl YoutubeSource {
         }
         let next = match self.kind {
             YoutubeKind::Single => youtube.refresh(&self.id, &self.mode).await?,
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "ios"))]
             YoutubeKind::PairVideo | YoutubeKind::PairAudio => {
                 let (video, audio) = youtube.resolve_video(&self.id).await?;
                 match self.kind {
@@ -110,7 +112,7 @@ impl YoutubeSource {
                     _ => audio.ok_or_else(|| io::Error::other("YouTube 视频音轨暂不可用"))?,
                 }
             }
-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios")))]
             _ => return Err(io::Error::other("YouTube 媒体暂不可用")),
         };
         if next.size != failed.size {
@@ -238,15 +240,18 @@ impl Drop for PlaybackSource {
 }
 
 pub struct MediaPipe {
-    origin: String,
+    address: RwLock<SocketAddr>,
     registry: Arc<Registry>,
-    server: JoinHandle<()>,
+    server: tokio::sync::Mutex<JoinHandle<()>>,
 }
+
+/// How long the proxy may take to answer itself before it counts as gone.
+const SELF_CHECK: Duration = Duration::from_millis(800);
 
 impl MediaPipe {
     pub async fn start(sources: Vec<MediaSource>, vault: Arc<Vault>) -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
-        let origin = format!("http://{}", listener.local_addr()?);
+        let address = listener.local_addr()?;
         let registry = Arc::new(Registry {
             token: Uuid::new_v4().simple().to_string(),
             sources: sources
@@ -259,19 +264,59 @@ impl MediaPipe {
             youtube: YoutubeHttp::new().map_err(io::Error::other)?,
             vault,
         });
+        Ok(Self {
+            address: RwLock::new(address),
+            server: tokio::sync::Mutex::new(Self::serve(listener, &registry)),
+            registry,
+        })
+    }
+
+    fn serve(listener: TcpListener, registry: &Arc<Registry>) -> JoinHandle<()> {
         let router = Router::new()
             .route("/media/:token/:session", get(serve).head(serve))
-            .with_state(Arc::clone(&registry));
-        let server = tokio::spawn(async move {
+            .with_state(Arc::clone(registry));
+        tokio::spawn(async move {
             if let Err(error) = axum::serve(listener, router).await {
                 tracing::error!(%error, "Authorized media loopback server stopped");
             }
-        });
-        Ok(Self {
-            origin,
-            registry,
-            server,
         })
+    }
+
+    fn address(&self) -> SocketAddr {
+        *self.address.read().unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// Make sure the proxy still answers, and open it again if not. A phone takes the listening
+    /// socket away from an app it has suspended. Returns whether it was reopened: addresses handed
+    /// out before then may be dead, so ask for a new one. Resolved streams are kept.
+    pub async fn ensure_serving(&self) -> io::Result<bool> {
+        let mut server = self.server.lock().await;
+        if !server.is_finished() && self.answers().await {
+            return Ok(false);
+        }
+        server.abort();
+        let _ = (&mut *server).await; // lets go of the old socket
+        let before = self.address();
+        let listener = match TcpListener::bind(before).await {
+            Ok(listener) => listener,
+            Err(_) => TcpListener::bind(("127.0.0.1", 0)).await?,
+        };
+        *self.address.write().unwrap_or_else(|error| error.into_inner()) = listener.local_addr()?;
+        *server = Self::serve(listener, &self.registry);
+        Ok(true)
+    }
+
+    /// An unknown session is answered with an error page; any answer will do.
+    async fn answers(&self) -> bool {
+        tokio::time::timeout(SELF_CHECK, async {
+            let mut stream = TcpStream::connect(self.address()).await?;
+            stream.write_all(b"GET /media/-/- HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").await?;
+            let mut start = [0; 5];
+            stream.read_exact(&mut start).await?;
+            io::Result::Ok(&start == b"HTTP/")
+        })
+        .await
+        .is_ok_and(|answer| answer.unwrap_or(false))
     }
 
     pub fn bundled_playback(&self, id: &str, mode: &str) -> Option<PlaybackSource> {
@@ -318,7 +363,7 @@ impl MediaPipe {
             }
             return Ok(source);
         }
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "ios"))]
         if mode == "video" {
             // The separately encoded streams may be unavailable to this client; then fall through.
             if let Ok((video, audio)) = self.registry.youtube.resolve_video(id).await {
@@ -352,7 +397,7 @@ impl MediaPipe {
         self.registry.youtube.resolve(id, mode).await.map(|_| ())
     }
 
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "ios"))]
     fn begin_youtube_companion(
         &self,
         key: &str,
@@ -397,7 +442,7 @@ impl MediaPipe {
         });
         playbacks.insert(key.clone(), Arc::clone(&entry));
         Some(PlaybackSource {
-            url: format!("{}/media/{}/{key}", self.origin, self.registry.token),
+            url: format!("http://{}/media/{}/{key}", self.address(), self.registry.token),
             key,
             companion: None,
             entry,
@@ -439,7 +484,7 @@ impl MediaPipe {
 
 impl Drop for MediaPipe {
     fn drop(&mut self) {
-        self.server.abort();
+        self.server.get_mut().abort();
     }
 }
 
@@ -1040,5 +1085,28 @@ mod tests {
             collect(fix_durations(pieces(&file[from..], 9), from as u64, playback.clone())).await,
             &expected[from..]
         );
+    }
+
+    #[tokio::test]
+    async fn a_proxy_whose_socket_was_taken_away_opens_again_where_it_was() {
+        let folder = tempfile::tempdir().unwrap();
+        let vault = Arc::new(Vault::open(folder.path().join("vault")).unwrap());
+        let pipe = MediaPipe::start(vec![], vault).await.unwrap();
+        let address = pipe.address();
+        assert!(!pipe.ensure_serving().await.unwrap(), "a healthy proxy is left alone");
+        pipe.server.lock().await.abort();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!pipe.answers().await);
+        assert!(pipe.ensure_serving().await.unwrap());
+        assert!(pipe.answers().await);
+        assert_eq!(pipe.address(), address);
+
+        // Its port went to another program meanwhile: it moves.
+        pipe.server.lock().await.abort();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let _other = std::net::TcpListener::bind(address).unwrap();
+        assert!(pipe.ensure_serving().await.unwrap());
+        assert_ne!(pipe.address(), address);
+        assert!(pipe.answers().await);
     }
 }

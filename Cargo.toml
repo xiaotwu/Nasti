@@ -1,7 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/nasti-account",
     "crates/nasti-library",
+    "crates/nasti-link",
     "crates/nasti-media",
     "hosts/macos/src-tauri",
     "hosts/windows-setup",

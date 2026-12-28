@@ -105,6 +105,9 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         .try_lock()
         .map_err(|_| "曲库正在另一个 Nasti 窗口中使用")?;
 
+    #[cfg(target_os = "macos")]
+    crate::link::setup(app.handle(), &data);
+
     let runtime_base = if isolated_data.is_some() {
         data.clone()
     } else {

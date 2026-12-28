@@ -5,12 +5,13 @@ mod host_messages;
 #[cfg(target_os = "macos")]
 mod app_update_install;
 mod catalog_commands;
+#[cfg(target_os = "macos")]
+mod link;
 mod playback;
 mod runtime_storage;
 mod ui_locale;
 mod window_frame;
 mod youtube_commands;
-mod youtube_oauth;
 
 pub use nasti_library::models;
 use tauri::Manager;
@@ -81,6 +82,16 @@ pub fn run() {
             playback::playback_commit,
             playback::playback_cancel_preparation,
             youtube_commands::youtube_playlist_action,
+            #[cfg(target_os = "macos")]
+            link::link_set_enabled,
+            #[cfg(target_os = "macos")]
+            link::link_publish,
+            #[cfg(target_os = "macos")]
+            link::link_answer,
+            #[cfg(target_os = "macos")]
+            link::link_devices,
+            #[cfg(target_os = "macos")]
+            link::link_forget,
         ])
         .build(tauri::generate_context!())
         .expect("Nasti desktop host failed")

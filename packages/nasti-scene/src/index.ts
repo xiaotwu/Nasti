@@ -8,6 +8,7 @@ import {
   archiveRowSpacing, coast, entryId, EXTRACTED_LIFT, HOME_PRIMARY_SCALE, invertProjection, isArchiveResting,
   locateTrack, nearestOccurrence, restingExtraction, sameCell, SELECTION_LIFT, trackAt, wrap, type ArchiveCell,
 } from "./archive-layout";
+import { desktopView, type DetailFrame, type HomeView } from "./home-view";
 import { ArchiveRenderer } from "./archive-renderer";
 import { CASE_DEPTH, CASE_HEIGHT, cassettePalette, CoverImages } from "./cassette-artwork";
 import { CassetteStudy } from "./cassette-study";
@@ -35,6 +36,8 @@ export interface ArchiveScene extends ArchiveSceneController {
    * as it was; `null` sends it back down once the detail view closes.
    */
   setLooseTrack(track: TrackItem | null): void;
+  /** Where the extracted cassette rests on the detail page, moving there at once; null for the desktop's place. */
+  setDetailFrame(frame: DetailFrame | null): void;
 }
 
 interface Gesture {
@@ -55,29 +58,27 @@ const origin = (): ArchiveCell => ({ lane: 0, row: 0 });
 const radians = THREE.MathUtils.degToRad;
 const blend = THREE.MathUtils.lerp;
 const clamp = THREE.MathUtils.clamp;
-const homeYaw = radians(59);
-const homeElevation = radians(19);
-const homeFocusX = .41;
-const homeFocusY = .53;
-const homeSpan = 8.15;
 const homeDistance = 140;
-// How far behind the selected cassette the archive stays visible on home (decision D5: fill the
-// frame up to the top bar). The detail view keeps its own short fog.
-const homeFogDepth = 30;
 /** How far below its anchor a loose cassette starts and ends (see setLooseTrack). */
 const LOOSE_SINK = 4;
 const armedLift = .13;
 const openDragDistance = 28;
-const homeFaceExposure = SELECTION_LIFT + archiveHeight(origin(), origin(), 0, 0, 1)
-  - archiveHeight({ lane: 0, row: 1 }, origin(), 0, 0, 1)
-  + archiveRowSpacing(1) * Math.tan(homeElevation) / Math.cos(homeYaw);
-
+/** Turning to the next playlist (`DragStyle.pages`): how far the archive gives way, in playlists, and the shortest swipe. */
+const PAGE_GIVE = .45;
+const PAGE_DISTANCE = 28;
 function extracted(mode: SceneViewMode) {
   return mode === "detail-extracted" || mode === "disassembly-360";
 }
 
 type SceneLabels = { archive: string; detail: string; inspection: string };
 const defaultLabels: SceneLabels = { archive: "歌曲档案阵列", detail: "播放详情档案", inspection: "360° 档案拆解" };
+
+/** How much of the selected cassette's face shows above the one in front of it. */
+function faceExposure(view: HomeView) {
+  return SELECTION_LIFT + archiveHeight(origin(), origin(), 0, 0, 1)
+    - archiveHeight({ lane: 0, row: 1 }, origin(), 0, 0, 1)
+    + archiveRowSpacing(1, view.gap) * Math.tan(radians(view.elevation)) / Math.cos(radians(view.yaw));
+}
 
 class Scene implements ArchiveScene {
   private renderer?: THREE.WebGLRenderer;
@@ -145,7 +146,13 @@ class Scene implements ArchiveScene {
   private wheelAt = 0;
   private wheelPlaylist = false;
 
-  constructor(private readonly labels: SceneLabels) {}
+  private readonly homeFaceExposure: number;
+  /** Where the cassette rests on the detail page; null is the desktop's own place. */
+  private frameAt: DetailFrame | null = null;
+
+  constructor(private readonly labels: SceneLabels, private readonly view: HomeView) {
+    this.homeFaceExposure = faceExposure(view);
+  }
 
   private get detail() { return this.extraction.framing; }
 
@@ -173,7 +180,7 @@ class Scene implements ArchiveScene {
       canvas.style.cursor = "grab";
 
       this.covers = new CoverImages();
-      this.archive = new ArchiveRenderer(this.covers, this.theme, this.requestFrame);
+      this.archive = new ArchiveRenderer(this.covers, this.theme, this.view, this.requestFrame);
       this.study = new CassetteStudy(this.covers, this.theme, this.requestFrame);
       await this.study.load();
       if (this.host !== container || this.renderer !== renderer) return;
@@ -344,6 +351,11 @@ class Scene implements ArchiveScene {
         this.looseLeaving = true;
       }
     }
+    this.requestFrame();
+  }
+
+  setDetailFrame(frame: DetailFrame | null) {
+    this.frameAt = frame;
     this.requestFrame();
   }
 
@@ -554,7 +566,7 @@ class Scene implements ArchiveScene {
     // A loose cassette has no slot: it rises from below the archive instead of out of a cell.
     const sink = this.loose ? LOOSE_SINK * homeWeight : 0;
     position.set(x, baseY + this.extraction.lift - lowered - reveal - sink,
-      (this.selected.row - this.pan.row) * archiveRowSpacing(homeWeight));
+      (this.selected.row - this.pan.row) * archiveRowSpacing(homeWeight, this.view.gap));
     position.multiplyScalar(1 - this.viewer);
     this.study.root.scale.setScalar(this.viewer ? 1 : scale);
     this.study.root.visible = showStudy;
@@ -584,28 +596,28 @@ class Scene implements ArchiveScene {
   }
 
   private placeCamera(model: THREE.Vector3, archiveY: number) {
-    const yaw = blend(homeYaw, -this.frontYaw, this.detail);
-    const elevation = blend(blend(homeElevation, radians(13.77), this.detail), this.orbit.elevation, this.viewer);
+    const yaw = blend(radians(this.view.yaw), -this.frontYaw, this.detail);
+    const elevation = blend(blend(radians(this.view.elevation), radians(13.77), this.detail), this.orbit.elevation, this.viewer);
     const distance = blend(blend(homeDistance, 72, this.detail), 15.7, this.viewer);
     const aspect = this.camera.aspect;
     const compact = this.width < 640;
-    const detailSpan = Math.max(5.9, 5.23 / (aspect * (compact ? .84 : .50)));
-    const archiveSpan = homeSpan * Math.max(1, (16 / 9) / aspect);
+    const detailSpan = this.frameAt ? 5.23 / (aspect * this.frameAt.width) : Math.max(5.9, 5.23 / (aspect * (compact ? .84 : .50)));
+    const archiveSpan = this.view.span(aspect);
     const span = blend(blend(archiveSpan, detailSpan, this.detail),
       Math.max(9.0, 8.7 / aspect) / this.orbit.zoom, this.viewer);
     this.direction.set(-Math.sin(yaw) * Math.cos(elevation), Math.sin(elevation), Math.cos(yaw) * Math.cos(elevation));
     if (this.viewer) this.direction.set(Math.sin(this.orbit.azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(this.orbit.azimuth) * Math.cos(elevation));
     this.right.set(this.direction.z, 0, -this.direction.x).normalize();
     this.up.crossVectors(this.direction, this.right).normalize();
-    const stageX = compact ? .5 : .262;
-    const stageY = compact ? .31 : .516;
+    const stageX = this.frameAt?.x ?? (compact ? .5 : .262);
+    const stageY = this.frameAt?.y ?? (compact ? .31 : .516);
     const anchor = this.detail * (1 - this.viewer);
     // Use the resting label as the camera anchor so the selected cassette can breathe.
     this.aim.set(ARCHIVE_LABEL_X * HOME_PRIMARY_SCALE,
-      archiveY + SELECTION_LIFT + (CASE_HEIGHT * HOME_PRIMARY_SCALE - homeFaceExposure) / 2,
+      archiveY + SELECTION_LIFT + (CASE_HEIGHT * HOME_PRIMARY_SCALE - this.homeFaceExposure) / 2,
       CASE_DEPTH * HOME_PRIMARY_SCALE / 2 + ARCHIVE_LABEL_INSET).lerp(model, this.detail);
-    this.aim.addScaledVector(this.up, (homeFocusY - .5) * span * (1 - this.detail));
-    this.aim.addScaledVector(this.right, (.5 - homeFocusX) * span * aspect * (1 - this.detail) * (1 - this.viewer));
+    this.aim.addScaledVector(this.up, (this.view.focusY - .5) * span * (1 - this.detail));
+    this.aim.addScaledVector(this.right, (.5 - this.view.focusX) * span * aspect * (1 - this.detail) * (1 - this.viewer));
     this.aim.addScaledVector(this.right, (0.5 - stageX) * span * aspect * anchor);
     this.aim.addScaledVector(this.up, (stageY - 0.5) * span * anchor);
     this.camera.near = this.viewer ? .1 : 5;
@@ -616,7 +628,7 @@ class Scene implements ArchiveScene {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.fog.near = distance + blend(-.6, 0.5, this.detail);
-    this.fog.far = distance + blend(homeFogDepth, 13, this.detail);
+    this.fog.far = distance + blend(this.view.fogDepth, 13, this.detail);
   }
 
   private advancePan(dt: number) {
@@ -679,7 +691,7 @@ class Scene implements ArchiveScene {
     };
     const homeWeight = 1 - this.detail;
     return invertProjection(projection(new THREE.Vector3(-archiveColumnSpacing(homeWeight), 0, 0)),
-      projection(new THREE.Vector3(0, 0, -archiveRowSpacing(homeWeight))));
+      projection(new THREE.Vector3(0, 0, -archiveRowSpacing(homeWeight, this.view.gap))));
   }
 
   private resetOrbit() {
@@ -799,8 +811,14 @@ class Scene implements ArchiveScene {
         }
         this.armed = null;
         const step = drag.projection(dx, dy);
-        drag.axis ??= Math.abs(dx) > 1.4 * Math.abs(dy) ? "row"
+        drag.axis ??= this.view.drag.pages ? (Math.abs(dx) > Math.abs(dy) ? "row" : "lane") : Math.abs(dx) > 1.4 * Math.abs(dy) ? "row"
           : Math.abs(dy) > 1.4 * Math.abs(dx) ? "lane" : "both";
+        if (this.view.drag.pages && drag.axis === "lane") {
+          // Give way under the finger; the page turns on release.
+          this.pan = { lane: drag.origin.lane + clamp(step.lane, -PAGE_GIVE, PAGE_GIVE), row: drag.origin.row };
+          this.requestFrame();
+          return;
+        }
         this.pan = {
           lane: drag.origin.lane + (drag.axis === "row" ? 0 : step.lane),
           row: drag.origin.row + (drag.axis === "lane" ? 0 : step.row),
@@ -820,7 +838,10 @@ class Scene implements ArchiveScene {
       const dx = event.clientX - drag.startX;
       const dy = event.clientY - drag.startY;
       const up = -dy >= openDragDistance && -dy > Math.abs(dx) * 1.45;
-      if (drag.target && drag.route !== "pan" && up && this.matchesArmed(drag.target)) {
+      if (this.view.drag.pages && drag.axis === "lane") {
+        const turn = Math.abs(dy) >= PAGE_DISTANCE ? Math.sign(this.pan.lane - drag.origin.lane) : 0;
+        if (turn) this.navigate(turn, 0); // else the archive settles back by itself
+      } else if (drag.target && drag.route !== "pan" && up && this.matchesArmed(drag.target)) {
         this.select(drag.target, true, true, true);
       } else if (!drag.moved && Math.hypot(dx, dy) <= 7) {
         this.tapArchive(drag.target ?? null);
@@ -901,8 +922,10 @@ class Scene implements ArchiveScene {
   }
 }
 
-export function createArchiveScene(labels: SceneLabels = defaultLabels): ArchiveScene {
-  return new Scene(labels);
+/** `view` is how the home archive is seen: the desktop's unless given. */
+export function createArchiveScene(labels: SceneLabels = defaultLabels, view: HomeView = desktopView): ArchiveScene {
+  return new Scene(labels, view);
 }
 
+export { desktopView, phoneView, type DetailFrame, type HomeView } from "./home-view";
 export { coverCandidates, isLetterboxed, isPlaceholder, type CoverScale } from "./cover-art";

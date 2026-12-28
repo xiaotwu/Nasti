@@ -1,0 +1,27 @@
+[package]
+name = "nasti-account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Lets a test build talk to a stand-in for Google; never enabled in a release.
+test-server = ["nasti-library/test-server"]
+
+[dependencies]
+nasti-library = { path = "../nasti-library" }
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+tokio.workspace = true
+reqwest = { workspace = true, features = ["form", "json"] }
+base64 = "0.22"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+security-framework = "3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography"] }

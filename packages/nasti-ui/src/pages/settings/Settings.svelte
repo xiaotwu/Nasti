@@ -10,6 +10,7 @@
   import Switch from "../../components/Switch.svelte";
   import { language, t } from "../../i18n";
   import { playback } from "../../state/playback.svelte";
+  import { phoneLink } from "../../state/link.svelte";
   import { settings, transitionRange } from "../../state/settings.svelte";
   import { shortcutActions, type ShortcutAction } from "../../state/shortcut-bindings";
   import { ui } from "../../state/ui.svelte";
@@ -180,6 +181,22 @@
       <div><strong>{t("显示歌词翻译", "Show lyric translations")}</strong><p>{t("有翻译时显示在每句歌词下方（来自网易云音乐）", "When available, under each lyric line (from NetEase Cloud Music)")}</p></div>
       <Switch checked={settings.lyricTranslations} label={t("显示歌词翻译", "Show lyric translations")} onchange={on => settings.setLyricTranslations(on)} />
     </div>
+
+    {#if phoneLink.available}
+      <div class="row">
+        <div><strong>{t("iPhone 接力与遥控", "iPhone handoff and remote")}</strong>
+          <p>{t("让同一网络里的 iPhone 找到这台 Mac。第一次连接时，两边核对同一组数字。如果 macOS 询问是否接受传入连接，请选「允许」。", "Lets an iPhone on the same network find this Mac. The first time, both show the same digits to compare. If macOS asks about incoming connections, choose Allow.")}{#if phoneLink.connected}{" "}{t("已连接。", "Connected.")}{/if}</p></div>
+        <Switch checked={phoneLink.enabled} label={t("iPhone 接力与遥控", "iPhone handoff and remote")} onchange={on => phoneLink.set(on)} />
+      </div>
+      {#if phoneLink.enabled}
+        {#each phoneLink.devices as device (device.id)}
+          <div class="row sub">
+            <div><strong>{device.name}</strong></div>
+            <button type="button" class="outline" onclick={() => phoneLink.forget(device.id)}>{t("移除", "Remove")}</button>
+          </div>
+        {/each}
+      {/if}
+    {/if}
 
     <h2 id="settings-interaction">{t("交互", "Interaction")}</h2>
     <div class="row">

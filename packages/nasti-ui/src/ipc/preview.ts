@@ -258,6 +258,7 @@ export function previewBackend(): Backend {
       }
       return delay(result === "error" ? previewLyrics("") as Exclude<ReturnType<typeof previewLyrics>, "error"> : structuredClone(result), 500);
     },
+    link: null,
     async search(query) {
       const needle = query.trim().toLowerCase();
       if (needle === "error") throw new Error("NETWORK");   // preview hook for the failure state

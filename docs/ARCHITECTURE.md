@@ -8,6 +8,8 @@
 packages/nasti-ui       界面（Svelte 5 + TypeScript）：页面、播放器、设置、浏览器预览
 packages/nasti-scene    3D 档案场景（three.js）：首页阵列、详情档案、360° 拆解查看器、封面来源
 crates/nasti-library    曲库数据与服务：SQLite 曲库、YouTube Data API、歌单快照、歌词
+crates/nasti-account    Google 账号与 YouTube 歌单：登录授权、同步、编辑
+crates/nasti-link       与 iPhone 接力和遥控：同一网络内发现、配对、加密通信（仅 macOS，默认关闭）
 crates/nasti-media      播放媒体：本地 Range 代理、yt-dlp 解析与缓存、Vault 离线副本、YouTube Music 搜索
 hosts/macos             桌面宿主（Tauri 2，macOS 与 Windows 11 共用）：界面命令、原生播放、Google 登录、应用更新
 hosts/windows-setup     Windows 安装程序：安装、应用内更新的安装步骤与卸载（Rust + WebView2）

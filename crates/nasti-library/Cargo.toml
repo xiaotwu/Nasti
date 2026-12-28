@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Lets a test build talk to a stand-in for YouTube; never enabled in a release.
+test-server = []
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

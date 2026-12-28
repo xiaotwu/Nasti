@@ -1,3 +1,4 @@
+import type { LabelStyle } from "./home-view";
 import { coverCandidates, isPlaceholder, squareRect } from "./cover-art";
 import * as THREE from "three";
 import type { ThemeVariant, TrackItem } from "../../../contracts/ipc-commands";
@@ -84,7 +85,7 @@ function roundedClip(ctx: ArtworkContext, x: number, y: number, size: number, ra
  */
 export function paintArchiveLabel(
   ctx: ArtworkContext, x: number, y: number, width: number, height: number,
-  theme: ThemeVariant, track?: TrackItem, raised = false, cover?: HTMLImageElement,
+  theme: ThemeVariant, style: LabelStyle, track?: TrackItem, raised = false, cover?: HTMLImageElement,
 ) {
   ctx.clearRect(x, y, width, height);
   if (!track) return;
@@ -95,13 +96,13 @@ export function paintArchiveLabel(
   const pad = 16;
   ctx.textBaseline = "middle";
   if (!raised) {
-    ctx.font = "620 31px " + FONT;
+    ctx.font = `620 ${style.title}px ` + FONT;
     ctx.fillStyle = palette.ink;
     const title = fitted(ctx, track.title, (width - pad * 2) * (artist ? .66 : 1));
     ctx.fillText(title, pad, height * .52);
     if (artist) {
       const after = pad + ctx.measureText(title).width;
-      ctx.font = "480 25px " + FONT;
+      ctx.font = `480 ${style.artist}px ` + FONT;
       ctx.fillStyle = palette.dim;
       ctx.globalAlpha = .78;
       ctx.fillText(fitted(ctx, "·  " + artist, width - after - pad - 10), after + 10, height * .54);
@@ -120,12 +121,12 @@ export function paintArchiveLabel(
     left = 9 + size + 14;
   }
   ctx.fillStyle = palette.ink;
-  ctx.font = "660 33px " + FONT;
-  ctx.fillText(fitted(ctx, track.title, width - left - pad), left, height * .35);
+  ctx.font = `660 ${style.raisedTitle}px ` + FONT;
+  ctx.fillText(fitted(ctx, track.title, width - left - pad), left, height * style.raisedTitleAt);
   ctx.fillStyle = palette.dim;
-  ctx.font = "500 23px " + FONT;
+  ctx.font = `500 ${style.raisedNote}px ` + FONT;
   const subtitle = [artist, track.album?.name].filter(Boolean).join("  ·  ");
-  ctx.fillText(fitted(ctx, subtitle, width - left - pad), left, height * .71);
+  ctx.fillText(fitted(ctx, subtitle, width - left - pad), left, height * style.raisedNoteAt);
   ctx.restore();
 }
 

@@ -14,6 +14,16 @@ use std::{
 use tokio::process::Command;
 use crate::youtube_music::{self, MusicSection};
 
+/// Runs yt-dlp with these arguments and returns what it printed, or its error output.
+pub type Extractor = fn(Vec<String>) -> Result<Vec<u8>, Vec<u8>>;
+static EXTRACTOR: std::sync::OnceLock<Extractor> = std::sync::OnceLock::new();
+
+/// Where programs cannot be launched (iOS), the host runs yt-dlp itself, in process. Called from
+/// threads that may block; set once, before anything plays.
+pub fn set_extractor(extractor: Extractor) {
+    let _ = EXTRACTOR.set(extractor);
+}
+
 #[derive(Clone)]
 pub(crate) struct YoutubeHttp {
     client: Client,
@@ -30,8 +40,15 @@ pub(crate) struct YoutubeHttp {
 /// Artists whose videos are kept; the list is emptied when it is full.
 const ARTIST_VIDEO_CACHE: usize = 64;
 
-/// How long a new address may stay closed (403) before it opens: 12 × 0.7 s ≈ 8 s.
-const PROBE_ATTEMPTS: u32 = 12;
+/// A new address stays closed (403) until about the `available_at` yt-dlp reports: a few seconds,
+/// longer behind a pre-roll ad. It opens a little earlier than that, so probing starts this long
+/// before the reported time.
+const PROBE_LEAD: Duration = Duration::from_secs(5);
+/// How long after `available_at` a 403 still counts as "not open yet".
+const PROBE_GRACE: Duration = Duration::from_secs(4);
+/// The shortest and longest time a closed address is waited for, whatever `available_at` says.
+const PROBE_MIN_WAIT: Duration = Duration::from_secs(10);
+const PROBE_MAX_WAIT: Duration = Duration::from_secs(40);
 /// The error a video YouTube no longer serves resolves to (removed, private, region-locked). The
 /// interface recognises this text and says so instead of offering a retry that cannot help.
 pub(crate) const VIDEO_GONE: &str = "YouTube 上已无法播放这首（已下架、设为私享或有地区限制）";
@@ -47,6 +64,53 @@ const AUDIO_FORMATS: &str =
 
 fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |now| now.as_secs())
+}
+
+/// One address as yt-dlp prints it.
+#[derive(Deserialize)]
+struct ExtractedFormat {
+    url: Option<String>,
+    /// Unix seconds; fractional when an ad can be skipped after a fraction of a second.
+    available_at: Option<f64>,
+}
+
+/// The addresses of one extraction: a single stream, or video then audio.
+#[derive(Debug)]
+struct Extracted {
+    urls: Vec<Url>,
+    /// When the last of them opens (Unix seconds), if yt-dlp says.
+    available_at: Option<u64>,
+}
+
+/// Reads the two lines `extract` asks yt-dlp to print: the chosen format, whose `url` is missing
+/// when video and audio are separate, then the list of those separate formats.
+fn parse_extracted(output: &[u8]) -> Option<Extracted> {
+    if output.len() > 32_768 {
+        return None;
+    }
+    let mut lines = std::str::from_utf8(output).ok()?.lines();
+    let single: ExtractedFormat = serde_json::from_str(lines.next()?).ok()?;
+    let formats = if single.url.is_some() {
+        vec![single]
+    } else {
+        serde_json::from_str::<Vec<ExtractedFormat>>(lines.next()?).ok()?
+    };
+    let available_at = formats.iter()
+        .filter_map(|format| format.available_at)
+        .map(|at| at.ceil() as u64)
+        .max();
+    let urls = formats.iter()
+        .map(|format| Url::parse(format.url.as_deref()?).ok().filter(allowed_cdn))
+        .collect::<Option<Vec<_>>>()
+        .filter(|urls| matches!(urls.len(), 1 | 2))?;
+    Some(Extracted { urls, available_at })
+}
+
+/// From `now`: how long to wait before the first probe, and until when a 403 is probed again.
+fn probe_window(available_at: Option<u64>, now: u64) -> (Duration, Duration) {
+    let opens_in = Duration::from_secs(available_at.unwrap_or(now).saturating_sub(now))
+        .min(PROBE_MAX_WAIT - PROBE_GRACE);
+    (opens_in.saturating_sub(PROBE_LEAD), (opens_in + PROBE_GRACE).max(PROBE_MIN_WAIT))
 }
 
 #[derive(Deserialize)]
@@ -359,8 +423,8 @@ impl YoutubeHttp {
     }
 
     async fn extract_and_probe(&self, id: &str, format: &str) -> io::Result<YoutubeStream> {
-        let urls = self.extract(id, format).await?;
-        self.probe(urls.into_iter().next().unwrap()).await
+        let Extracted { urls, available_at } = self.extract(id, format).await?;
+        self.probe(urls.into_iter().next().unwrap(), available_at).await
     }
 
     /// Whether playing "id/mode" now would reuse a resolved address (no yt-dlp run).
@@ -391,12 +455,12 @@ impl YoutubeHttp {
         streams.insert(key, stream);
     }
 
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "ios"))]
     pub(crate) async fn resolve_video(
         &self,
         id: &str,
     ) -> io::Result<(YoutubeStream, Option<YoutubeStream>)> {
-        let mut urls = self
+        let Extracted { urls, available_at } = self
             .extract(
                 id,
                 concat!(
@@ -404,19 +468,19 @@ impl YoutubeHttp {
                     "/best[ext=mp4][vcodec^=avc1][protocol=https]"
                 ),
             )
-            .await?
-            .into_iter();
+            .await?;
+        let mut urls = urls.into_iter();
         let video = urls.next().unwrap();
         match urls.next() {
             Some(audio) => {
-                let (video, audio) = tokio::try_join!(self.probe(video), self.probe(audio))?;
+                let (video, audio) = tokio::try_join!(self.probe(video, available_at), self.probe(audio, available_at))?;
                 Ok((video, Some(audio)))
             }
-            None => Ok((self.probe(video).await?, None)),
+            None => Ok((self.probe(video, available_at).await?, None)),
         }
     }
 
-    async fn extract(&self, id: &str, format: &str) -> io::Result<Vec<Url>> {
+    async fn extract(&self, id: &str, format: &str) -> io::Result<Extracted> {
         if !youtube_id(id) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -429,7 +493,10 @@ impl YoutubeHttp {
                 "--no-playlist",
                 "--format",
                 format,
-                "--get-url",
+                "--print",
+                "%(.{url,available_at})j",
+                "--print",
+                "%(requested_formats.:.{url,available_at})j",
                 "--",
                 &watch,
             ],
@@ -437,29 +504,18 @@ impl YoutubeHttp {
             "YouTube 暂未提供可在播放器内使用的媒体格式",
         )
         .await?;
-        let value = std::str::from_utf8(&output)
-            .ok()
-            .map(str::trim)
-            .filter(|value| !value.is_empty() && value.len() <= 32_768)
-            .ok_or_else(|| io::Error::other("YouTube 媒体地址无效"))?;
-        let urls = value
-            .lines()
-            .map(|value| Url::parse(value).ok().filter(allowed_cdn))
-            .collect::<Option<Vec<_>>>()
-            .filter(|urls| matches!(urls.len(), 1 | 2))
-            .ok_or_else(|| io::Error::other("YouTube 媒体地址无效"))?;
-        Ok(urls)
+        parse_extracted(&output).ok_or_else(|| io::Error::other("YouTube 媒体地址无效"))
     }
 
-    async fn probe(&self, url: Url) -> io::Result<YoutubeStream> {
-        // Addresses from YouTube's TV client only open a few seconds after they are issued
-        // (yt-dlp waits for `available_at` too): until then they answer 403. Wait it out.
-        let mut attempt = 0;
+    async fn probe(&self, url: Url, available_at: Option<u64>) -> io::Result<YoutubeStream> {
+        // New addresses answer 403 until they open (see `PROBE_LEAD`). Wait it out.
+        let started = tokio::time::Instant::now();
+        let (delay, give_up) = probe_window(available_at, unix_now());
+        tokio::time::sleep(delay).await;
         let probe = loop {
             match self.request(&url, 0, 0).await {
                 Ok(probe) => break probe,
-                Err(error) if attempt < PROBE_ATTEMPTS && error.to_string().contains("HTTP 403") => {
-                    attempt += 1;
+                Err(error) if started.elapsed() < give_up && error.to_string().contains("HTTP 403") => {
                     tokio::time::sleep(PROBE_INTERVAL).await;
                 }
                 Err(error) => return Err(error),
@@ -547,6 +603,14 @@ async fn run_extractor(
     timeout: Duration,
     failure: &'static str,
 ) -> io::Result<Vec<u8>> {
+    if let Some(extractor) = EXTRACTOR.get() {
+        let args = args.iter().map(|&arg| arg.to_owned()).collect();
+        return tokio::time::timeout(timeout, tokio::task::spawn_blocking(move || extractor(args)))
+            .await
+            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "YouTube 请求超时"))?
+            .map_err(io::Error::other)?
+            .map_err(|errors| io::Error::other(if video_gone(&errors) { VIDEO_GONE } else { failure }));
+    }
     let mut command = Command::new(extractor());
     // Opened from Finder or the Start menu, the app's PATH may lack the package manager's folder,
     // and yt-dlp would not find deno.
@@ -591,6 +655,7 @@ fn video_gone(stderr: &[u8]) -> bool {
     const SIGNS: &[&str] = &[
         "Video unavailable",
         "This video is not available",
+        "This video is unavailable",
         "This video is private",
         "Private video",
         "This video has been removed",
@@ -743,6 +808,51 @@ mod tests {
         for tool in tool_dirs() {
             assert_eq!(dirs.iter().filter(|dir| **dir == tool).count(), 1, "{} listed once", tool.display());
         }
+    }
+
+    const CDN: &str = "https://rr1---sn-x.googlevideo.com/videoplayback";
+
+    #[test]
+    fn reads_a_single_address_and_when_it_opens() {
+        let read = |at: &str| parse_extracted(format!("{{\"url\": \"{CDN}?itag=140\"{at}}}\n[]\n").as_bytes()).unwrap();
+        let known = read(", \"available_at\": 1797393176");
+        assert_eq!(known.urls.len(), 1);
+        assert_eq!(known.available_at, Some(1797393176));
+        assert_eq!(read(", \"available_at\": 1797393176.5").available_at, Some(1797393177));
+        assert_eq!(read(", \"available_at\": null").available_at, None);
+        assert_eq!(read("").available_at, None);
+    }
+
+    #[test]
+    fn separate_video_and_audio_open_with_the_later_of_the_two() {
+        let output = format!(
+            "{{}}\n[{{\"url\": \"{CDN}?itag=137\", \"available_at\": 100}}, {{\"url\": \"{CDN}?itag=140\", \"available_at\": 114}}]\n"
+        );
+        let pair = parse_extracted(output.as_bytes()).unwrap();
+        let queries: Vec<_> = pair.urls.iter().map(|url| url.query().unwrap()).collect();
+        assert_eq!(queries, ["itag=137", "itag=140"], "video first");
+        assert_eq!(pair.available_at, Some(114));
+    }
+
+    #[test]
+    fn rejects_extractor_output_without_usable_addresses() {
+        for output in ["", "NA\n", "{}\n", "{}\n[]\n", "{}\n[{\"available_at\": 5}]\n",
+            "{\"url\": \"https://example.com/videoplayback\"}\n[]\n"] {
+            assert!(parse_extracted(output.as_bytes()).is_none(), "{output:?}");
+        }
+    }
+
+    #[test]
+    fn a_closed_address_is_waited_for_until_shortly_after_it_should_open() {
+        let window = |available_at| {
+            let (delay, give_up) = probe_window(available_at, 1000);
+            (delay.as_secs(), give_up.as_secs())
+        };
+        assert_eq!(window(None), (0, 10), "unknown: probe at once");
+        assert_eq!(window(Some(990)), (0, 10), "already open");
+        assert_eq!(window(Some(1005)), (0, 10), "ordinary video: no added delay");
+        assert_eq!(window(Some(1015)), (10, 19), "behind an ad");
+        assert_eq!(window(Some(u64::MAX)), (31, 40), "never longer than the limit");
     }
 
     /// Live check against YouTube: `cargo test -p nasti-media -- --ignored --nocapture resolves_live`.

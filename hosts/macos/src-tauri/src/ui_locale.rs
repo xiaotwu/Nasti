@@ -1,46 +1,12 @@
 use crate::host_messages::HostError;
-use serde::Deserialize;
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static ENGLISH: AtomicBool = AtomicBool::new(false);
-
-#[derive(Clone, Copy, Deserialize)]
-pub(crate) enum Language {
-    #[serde(rename = "zh-CN")]
-    Chinese,
-    #[serde(rename = "en")]
-    English,
-}
-
-impl Language {
-    pub(crate) fn current() -> Self {
-        if ENGLISH.load(Ordering::Relaxed) {
-            Self::English
-        } else {
-            Self::Chinese
-        }
-    }
-
-    /// Tests only: pretend the interface switched language.
-    #[cfg(test)]
-    pub(crate) fn set_current_for_test(language: Self) {
-        ENGLISH.store(matches!(language, Self::English), Ordering::Relaxed);
-    }
-
-    pub(crate) fn choose<'a>(self, chinese: &'a str, english: &'a str) -> &'a str {
-        match self {
-            Self::Chinese => chinese,
-            Self::English => english,
-        }
-    }
-}
+pub(crate) use nasti_account::Language;
 
 #[tauri::command]
 pub(crate) async fn ui_set_language(
     window: tauri::WebviewWindow,
     language: Language,
 ) -> Result<(), HostError> {
-    ENGLISH.store(matches!(language, Language::English), Ordering::Relaxed);
+    Language::set_current(language);
     window
         .set_title(language.choose("娜斯提 · Nasti", "Nasti"))
         .map_err(|error| error.to_string())?;
